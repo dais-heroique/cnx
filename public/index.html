@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CNX — Reprise de plans</title>
+<style>
+:root{
+  --bg:#f3f4f2; --panel:#ffffff; --ink:#1d2321; --muted:#5d6763; --line:#d9ddd9; --accent:#0f6b5c; --accent-ink:#ffffff;
+  --warn-bg:#fff4e0; --warn:#8a5a00; --err-bg:#fde8e6; --err:#9b1c12; --ok-bg:#e3f3ee; --ok:#0f6b5c; --code:#f7f8f6;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#151918; --panel:#1e2422; --ink:#e7ebe9; --muted:#9aa5a0; --line:#323b38; --accent:#3fb59c; --accent-ink:#0d1412;
+    --warn-bg:#3a2e14; --warn:#f0c46a; --err-bg:#3d1c19; --err:#ff9b8f; --ok-bg:#183630; --ok:#7fdcc5; --code:#171c1b;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.logo{display:flex;align-items:baseline;gap:10px}
+.logo b{font-size:20px;letter-spacing:.08em}
+.logo span{color:var(--muted)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.chip.ok{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.chip.ko{background:var(--err-bg);color:var(--err);border-color:transparent}
+input,textarea,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+main{display:grid;grid-template-columns:minmax(330px,40%) 1fr;gap:16px;padding:16px 20px;max-width:1700px;margin:0 auto}
+@media (max-width:980px){main{grid-template-columns:1fr;padding:12px 16px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;gap:8px;align-items:center}
+.num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:12px}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:22px;text-align:center;cursor:pointer;color:var(--muted)}
+.drop.over{border-color:var(--accent);background:var(--ok-bg)}
+.drop strong{color:var(--ink)}
+button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+textarea.json{width:100%;min-height:340px;font:12.5px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--code);resize:vertical}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.tab{border:none;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 10px;color:var(--muted)}
+.tab.on{border-color:var(--accent);color:var(--ink);font-weight:600}
+.viewer{height:calc(100vh - 210px);min-height:520px;border:1px solid var(--line);border-radius:8px;background:var(--code);display:grid;place-items:center;color:var(--muted);overflow:hidden}
+.viewer iframe{width:100%;height:100%;border:0;background:#fff}
+.liste{margin:0;padding-left:18px}
+.liste li{margin:3px 0}
+.boite{border-radius:8px;padding:10px 12px;margin-top:10px;font-size:14px}
+.boite.warn{background:var(--warn-bg);color:var(--warn)}
+.boite.err{background:var(--err-bg);color:var(--err)}
+.boite.ok{background:var(--ok-bg);color:var(--ok)}
+dl.resume{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:0;font-size:14px}
+dl.resume dt{color:var(--muted)}
+dl.resume dd{margin:0;word-break:break-word}
+details{margin-top:10px}
+summary{cursor:pointer;color:var(--muted)}
+pre.analyse{white-space:pre-wrap;font-size:13px;background:var(--code);padding:10px;border-radius:8px;max-height:300px;overflow:auto}
+.attente{display:none;align-items:center;gap:10px;color:var(--muted);margin-top:10px}
+.attente.on{display:flex}
+.spin{width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:t 0.9s linear infinite}
+@keyframes t{to{transform:rotate(360deg)}}
+.small{font-size:13px;color:var(--muted)}
+a.dl{text-decoration:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><b>CNX</b><span>Reprise de plans clients pour l'usinage</span></div>
+  <div class="chips">
+    <span id="c-ia" class="chip">IA …</span>
+    <span id="c-3d" class="chip">3D …</span>
+    <input id="cle" type="password" placeholder="Clé d'accès" autocomplete="current-password" style="width:150px">
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="card">
+      <h2><span class="num">1</span>Plan client</h2>
+      <div id="drop" class="drop" tabindex="0">
+        <strong>Déposer le PDF du plan client</strong><br><span class="small">ou cliquer pour choisir (4 Mo max. en ligne)</span>
+        <input id="fichier" type="file" accept="application/pdf" hidden>
+      </div>
+      <div id="nom-fichier" class="small" style="margin-top:6px"></div>
+      <textarea id="consignes" rows="2" style="width:100%;margin-top:10px" placeholder="Consignes pour l'IA (facultatif) : ex. « origine des cotes au centre de l'alésage », « garder l'orientation du client »…"></textarea>
+      <div class="row">
+        <button id="b-analyser" class="primary" disabled>Analyser avec l'IA</button>
+        <button id="b-exemple">Charger un exemple</button>
+        <select id="sel-exemple"><option value="prismatique">Plaque</option><option value="revolution">Axe tourné</option></select>
+      </div>
+      <div id="att-analyse" class="attente"><div class="spin"></div><span>Lecture du plan par Claude… <b class="chrono">0</b> s (1 à 3 min)</span></div>
+      <div id="msg-analyse"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">2</span>Spécification de la pièce</h2>
+      <div class="tabs">
+        <button class="tab on" data-tab="t-resume">Résumé</button>
+        <button class="tab" data-tab="t-json">JSON (modifiable)</button>
+      </div>
+      <div id="t-resume">
+        <div id="resume" class="small">Aucune spécification : analyser un plan ou charger un exemple.</div>
+        <div id="points"></div>
+        <details id="det-analyse" hidden><summary>Compte rendu de lecture de l'IA</summary><pre id="analyse" class="analyse"></pre></details>
+      </div>
+      <div id="t-json" hidden>
+        <textarea id="json" class="json" spellcheck="false" placeholder="{ ... }"></textarea>
+        <div class="row">
+          <button id="b-formater">Mettre en forme</button>
+          <span id="json-etat" class="small"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">3</span>Plan de fabrication</h2>
+      <div class="row" style="margin-top:0">
+        <button id="b-generer" class="primary" disabled>Générer le plan</button>
+        <button id="b-verifier" disabled title="Claude compare le plan généré au plan client et corrige la spécification">Contrôle croisé IA</button>
+        <label class="small"><input id="avec3d" type="checkbox" checked> STEP 3D si disponible</label>
+      </div>
+      <div id="att-gen" class="attente"><div class="spin"></div><span id="att-gen-txt">Génération… <b class="chrono">0</b> s</span></div>
+      <div class="row" id="telechargements" hidden>
+        <a id="dl-pdf" class="dl" download><button>Télécharger le PDF</button></a>
+        <a id="dl-zip" class="dl" download><button>Dossier complet (.zip)</button></a>
+      </div>
+      <div id="msg-gen"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="card" style="margin-bottom:0">
+      <div class="tabs">
+        <button class="tab on" data-view="v-client">Plan client</button>
+        <button class="tab" data-view="v-genere">Plan généré</button>
+      </div>
+      <div id="v-client" class="viewer">Le plan client s'affichera ici.</div>
+      <div id="v-genere" class="viewer" hidden>Le plan généré s'affichera ici.</div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const etat = { fichier: null, spec: null, pdfUrl: null, zipUrl: null };
+
+function cle() { return $("cle").value.trim(); }
+try { $("cle").value = localStorage.getItem("cnx_cle") || ""; } catch (e) {}
+$("cle").addEventListener("change", () => { try { localStorage.setItem("cnx_cle", cle()); } catch (e) {} });
+
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function boite(cible, type, html) { $(cible).innerHTML = html ? `<div class="boite ${type}">${html}</div>` : ""; }
+
+async function api(chemin, options = {}) {
+  options.headers = Object.assign({}, options.headers || {}, { "X-Cnx-Cle": cle() });
+  const r = await fetch(chemin, options);
+  let corps = null;
+  try { corps = await r.json(); } catch (e) {}
+  if (!r.ok) {
+    const det = corps && (corps.detail || (corps.erreurs && corps.erreurs.join("<br>")));
+    throw new Error(det ? (typeof det === "string" ? det : JSON.stringify(det)) : `Erreur HTTP ${r.status}`);
+  }
+  return corps;
+}
+
+function chrono(id) {
+  const el = $(id); el.classList.add("on");
+  const t0 = Date.now(); const b = el.querySelector(".chrono");
+  const h = setInterval(() => { if (b) b.textContent = Math.round((Date.now() - t0) / 1000); }, 500);
+  return () => { clearInterval(h); el.classList.remove("on"); if (b) b.textContent = "0"; };
+}
+
+// ---------- onglets
+document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("[data-tab]").forEach(x => { x.classList.toggle("on", x === b); $(x.dataset.tab).hidden = x !== b; });
+  if (b.dataset.tab === "t-resume") lireJson();
+}));
+function vue(id) {
+  document.querySelectorAll("[data-view]").forEach(x => { x.classList.toggle("on", x.dataset.view === id); $(x.dataset.view).hidden = x.dataset.view !== id; });
+}
+document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => vue(b.dataset.view)));
+
+// ---------- état serveur
+api("/api/sante").then(s => {
+  $("c-ia").textContent = s.ia ? "IA prête" : "IA : clé API absente"; $("c-ia").className = "chip " + (s.ia ? "ok" : "ko");
+  $("c-3d").textContent = (s.cadquery || s.worker_3d) ? "STEP 3D" : "Sans 3D (PDF + DXF)"; $("c-3d").className = "chip " + ((s.cadquery || s.worker_3d) ? "ok" : "");
+}).catch(() => { $("c-ia").textContent = "Serveur injoignable"; $("c-ia").className = "chip ko"; });
+
+// ---------- fichier
+const drop = $("drop");
+drop.addEventListener("click", () => $("fichier").click());
+drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") $("fichier").click(); });
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) choisir(e.dataTransfer.files[0]); });
+$("fichier").addEventListener("change", e => { if (e.target.files[0]) choisir(e.target.files[0]); });
+
+function choisir(f) {
+  if (f.type !== "application/pdf" && !f.name.toLowerCase().endsWith(".pdf")) { boite("msg-analyse", "err", "Choisir un fichier PDF."); return; }
+  etat.fichier = f;
+  $("nom-fichier").textContent = `${f.name} — ${(f.size / 1024 / 1024).toFixed(2)} Mo`;
+  boite("msg-analyse", f.size > 4.4 * 1024 * 1024 ? "warn" : "", f.size > 4.4 * 1024 * 1024 ? "Fichier > 4,4 Mo : refusé par Vercel. Compresser le PDF ou utiliser l'instance locale/Docker." : "");
+  const url = URL.createObjectURL(f);
+  $("v-client").innerHTML = `<iframe src="${url}" title="Plan client"></iframe>`;
+  vue("v-client");
+  majBoutons();
+}
+
+function majBoutons() {
+  $("b-analyser").disabled = !etat.fichier;
+  $("b-generer").disabled = !etat.spec;
+  $("b-verifier").disabled = !(etat.spec && etat.fichier);
+}
+
+// ---------- spec
+function afficherSpec(spec, analyse, erreurs, controles) {
+  etat.spec = spec;
+  $("json").value = JSON.stringify(spec, null, 2);
+  $("json-etat").textContent = "";
+  const c = spec.cartouche || {}; const m = spec.matiere || {};
+  const tr = (spec.traitements || []).map(t => t.description).join(" + ") || "aucun";
+  let geo = "";
+  if (spec.type_piece === "prismatique" && spec.prismatique) {
+    const p = spec.prismatique, ct = p.contour;
+    const dims = ct.type === "disque" ? `Ø${ct.diametre}` : ct.type === "rectangle" ? `${ct.longueur} × ${ct.largeur}` : `polygone ${ct.points.length} sommets`;
+    geo = `${dims} × ép. ${p.epaisseur} — ${p.percages.length} type(s) de perçage, ${p.poches.length} poche(s)`;
+  } else if (spec.revolution) {
+    const r = spec.revolution; const L = r.troncons.reduce((a, t) => a + t.longueur, 0);
+    const D = Math.max(...r.troncons.map(t => t.diametre));
+    geo = `Ø${D} × ${L} — ${r.troncons.length} tronçon(s), ${r.alesages.length} alésage(s)`;
+  }
+  $("resume").innerHTML = `<dl class="resume">
+    <dt>Client</dt><dd>${esc(c.client) || "—"} ${c.reference_client ? "— plan " + esc(c.reference_client) : ""} ${c.indice_client ? "ind. " + esc(c.indice_client) : ""}</dd>
+    <dt>Désignation</dt><dd>${esc(c.designation) || "—"}</dd>
+    <dt>Type</dt><dd>${esc(spec.type_piece)} — ${esc(geo)}</dd>
+    <dt>Matière</dt><dd>${esc(m.designation)} ${esc(m.etat || "")}</dd>
+    <dt>Traitements</dt><dd>${esc(tr)}</dd>
+    <dt>Tol. générale</dt><dd>${esc(spec.tolerance_generale)}</dd>
+    <dt>Ra général</dt><dd>${spec.etat_surface && spec.etat_surface.ra_general ? "Ra " + spec.etat_surface.ra_general : "—"}</dd>
+  </dl>`;
+  const pts = (spec.points_a_verifier || []).concat(controles || []);
+  $("points").innerHTML = pts.length ? `<div class="boite warn"><b>À vérifier (${pts.length})</b><ul class="liste">${pts.map(p => `<li>${esc(p)}</li>`).join("")}</ul></div>` : `<div class="boite ok">Aucun doute signalé par l'IA — vérifier tout de même les cotes critiques.</div>`;
+  if (erreurs && erreurs.length) $("points").innerHTML += `<div class="boite err"><b>Spécification non conforme</b><ul class="liste">${erreurs.map(e => `<li>${esc(e)}</li>`).join("")}</ul></div>`;
+  if (analyse !== undefined) { $("analyse").textContent = analyse || ""; $("det-analyse").hidden = !analyse; }
+  majBoutons();
+}
+
+function lireJson() {
+  const txt = $("json").value.trim();
+  if (!txt) return null;
+  try {
+    const s = JSON.parse(txt);
+    $("json-etat").textContent = "JSON valide"; afficherSpec(s);
+    return s;
+  } catch (e) { $("json-etat").textContent = "JSON invalide : " + e.message; return null; }
+}
+$("json").addEventListener("input", () => { try { JSON.parse($("json").value); $("json-etat").textContent = "JSON valide"; } catch (e) { $("json-etat").textContent = "JSON invalide"; } });
+$("b-formater").addEventListener("click", () => { const s = lireJson(); if (s) $("json").value = JSON.stringify(s, null, 2); });
+
+$("b-exemple").addEventListener("click", async () => {
+  try { afficherSpec(await api("/api/exemple?type=" + $("sel-exemple").value), ""); boite("msg-analyse", "", ""); }
+  catch (e) { boite("msg-analyse", "err", esc(e.message)); }
+});
+
+$("b-analyser").addEventListener("click", async () => {
+  if (!etat.fichier) return;
+  const fin = chrono("att-analyse"); $("b-analyser").disabled = true; boite("msg-analyse", "", "");
+  try {
+    const fd = new FormData(); fd.append("fichier", etat.fichier); fd.append("consignes", $("consignes").value);
+    const r = await api("/api/analyser", { method: "POST", body: fd });
+    if (r.spec) afficherSpec(r.spec, r.analyse, r.erreurs, r.controles);
+    boite("msg-analyse", r.valide ? "ok" : "warn", r.valide ? `Plan lu en ${r.duree_s} s (${esc(r.modele)}). Contrôler la spécification puis générer.` : "La spécification renvoyée n'est pas entièrement valide : corriger le JSON.");
+  } catch (e) { boite("msg-analyse", "err", esc(e.message)); }
+  finally { fin(); majBoutons(); }
+});
+
+// ---------- génération
+function b64Blob(b64, type) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type }); }
+
+async function generer() {
+  const spec = $("t-json").hidden ? etat.spec : lireJson();
+  if (!spec) return;
+  const fin = chrono("att-gen"); $("att-gen-txt").firstChild.textContent = "Génération… ";
+  $("b-generer").disabled = true; boite("msg-gen", "", "");
+  try {
+    const r = await api("/api/generer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ spec, avec_3d: $("avec3d").checked }) });
+    if (etat.pdfUrl) URL.revokeObjectURL(etat.pdfUrl);
+    if (etat.zipUrl) URL.revokeObjectURL(etat.zipUrl);
+    etat.pdfUrl = URL.createObjectURL(b64Blob(r.pdf_b64, "application/pdf"));
+    etat.zipUrl = URL.createObjectURL(b64Blob(r.zip_b64, "application/zip"));
+    $("dl-pdf").href = etat.pdfUrl; $("dl-pdf").download = r.nom + "_plan.pdf";
+    $("dl-zip").href = etat.zipUrl; $("dl-zip").download = r.nom + "_dossier.zip";
+    $("telechargements").hidden = false;
+    $("v-genere").innerHTML = `<iframe src="${etat.pdfUrl}" title="Plan généré"></iframe>`; vue("v-genere");
+    const res = r.resume || {};
+    const av = (res.avertissements || []).concat(res.controles || []);
+    let html = `Plan ${esc(res.format)} à l'échelle ${esc(res.echelle)}${res.masse_kg ? ` — masse ≈ ${res.masse_kg} kg` : ""}. Fichiers : ${(res.fichiers || []).map(esc).join(", ")}.`;
+    boite("msg-gen", "ok", html);
+    if (av.length) $("msg-gen").innerHTML += `<div class="boite warn"><b>Avertissements</b><ul class="liste">${av.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>`;
+    if ((res.points_attention || []).length) $("msg-gen").innerHTML += `<details><summary>Points d'attention traitements / matière</summary><ul class="liste">${res.points_attention.map(a => `<li>${esc(a)}</li>`).join("")}</ul></details>`;
+  } catch (e) { boite("msg-gen", "err", esc(e.message)); }
+  finally { fin(); majBoutons(); }
+}
+$("b-generer").addEventListener("click", generer);
+
+$("b-verifier").addEventListener("click", async () => {
+  const spec = $("t-json").hidden ? etat.spec : lireJson();
+  if (!spec || !etat.fichier) return;
+  const fin = chrono("att-gen"); $("att-gen-txt").firstChild.textContent = "Contrôle croisé par Claude… ";
+  $("b-verifier").disabled = true;
+  try {
+    const fd = new FormData(); fd.append("fichier", etat.fichier); fd.append("spec", JSON.stringify(spec));
+    const r = await api("/api/verifier", { method: "POST", body: fd });
+    if (!r.ecarts || !r.ecarts.length) { boite("msg-gen", "ok", "Contrôle croisé : aucun écart détecté entre le plan client et le plan généré."); }
+    else {
+      boite("msg-gen", "warn", `<b>Écarts détectés (${r.ecarts.length})</b><ul class="liste">${r.ecarts.map(e => `<li>${esc(e)}</li>`).join("")}</ul>` +
+        (r.spec_corrigee ? `<div class="row"><button id="b-appliquer" class="primary">Appliquer la correction et régénérer</button></div>` : ""));
+      if (r.spec_corrigee) $("b-appliquer").addEventListener("click", () => { afficherSpec(r.spec_corrigee); generer(); });
+    }
+  } catch (e) { boite("msg-gen", "err", esc(e.message)); }
+  finally { fin(); majBoutons(); }
+});
+</script>
+</body>
+</html>

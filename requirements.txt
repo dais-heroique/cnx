@@ -1,0 +1,9 @@
+# Dépendances de l'application web (Vercel). Volontairement légères : pas de CadQuery ni de PyMuPDF
+# (taille limite des fonctions). Pour l'installation complète en local : pip install -e ".[tout]"
+pydantic>=2.6
+reportlab>=4.0
+shapely>=2.0
+ezdxf>=1.1
+anthropic>=0.80
+fastapi>=0.110
+python-multipart>=0.0.9

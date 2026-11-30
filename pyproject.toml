@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cnx"
+version = "0.1.0"
+description = "Reprise automatique de plans clients 2D (PDF) pour l'usinage : plan de fabrication, STEP, DXF, macro SolidWorks"
+readme = "README.md"
+requires-python = ">=3.10"
+# Dépendances légères (suffisantes pour le plan PDF/DXF et l'app web sur Vercel)
+dependencies = [
+  "pydantic>=2.6",
+  "reportlab>=4.0",
+  "shapely>=2.0",
+  "ezdxf>=1.1",
+  "anthropic>=0.80",
+  "fastapi>=0.110",
+  "python-multipart>=0.0.9",
+]
+
+[project.optional-dependencies]
+# Serveur MCP + lecture des PDF clients (images, textes positionnés)
+mcp = ["mcp>=1.10", "pymupdf>=1.24"]
+# Modèle 3D (STEP/STL, vue isométrique) — moteur OpenCascade gratuit
+cad = ["cadquery>=2.4"]
+web = ["uvicorn>=0.29"]
+tout = ["mcp>=1.10", "pymupdf>=1.24", "cadquery>=2.4", "uvicorn>=0.29", "pytest>=8"]
+
+[project.scripts]
+cnx = "cnx.cli:main"
+cnx-mcp = "cnx.serveur_mcp:main"
+
+[tool.setuptools.packages.find]
+include = ["cnx*"]

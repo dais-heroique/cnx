@@ -1,0 +1,145 @@
+{
+  "cartouche": {
+    "client": "Transmissions Martin",
+    "reference_client": "TM-AX-0042",
+    "indice_client": "B",
+    "designation": "Axe d'entraînement",
+    "reference_interne": "CNX-0002",
+    "quantite": 10,
+    "societe": "Atelier CNX"
+  },
+  "matiere": {
+    "designation": "42CD4",
+    "etat": "trempé revenu",
+    "brut": "Rond Ø45 x 165"
+  },
+  "traitements": [
+    {
+      "type": "trempe_revenu",
+      "description": "Trempe + revenu 30-35 HRC",
+      "durete": "30-35 HRC"
+    },
+    {
+      "type": "brunissage",
+      "description": "Brunissage + huilage"
+    }
+  ],
+  "tolerance_generale": "ISO 2768-mH",
+  "etat_surface": {
+    "ra_general": 3.2,
+    "ra_specifiques": [
+      0.8
+    ]
+  },
+  "type_piece": "revolution",
+  "revolution": {
+    "troncons": [
+      {
+        "diametre": 20,
+        "longueur": 22,
+        "filetage": "M20x1.5-6g",
+        "longueur_filetage": 18,
+        "filetage_depuis": "gauche",
+        "chanfrein_gauche": 1.5
+      },
+      {
+        "diametre": 25,
+        "longueur": 30,
+        "tolerance_diametre": "k6",
+        "ra": 0.8
+      },
+      {
+        "diametre": 40,
+        "longueur": 8,
+        "chanfrein_gauche": 0.5,
+        "chanfrein_droite": 0.5
+      },
+      {
+        "diametre": 30,
+        "longueur": 70,
+        "tolerance_diametre": "h6"
+      },
+      {
+        "diametre": 25,
+        "longueur": 30,
+        "tolerance_diametre": "g6",
+        "chanfrein_droite": 1
+      }
+    ],
+    "alesages": [
+      {
+        "cote": "droite",
+        "diametre": 10,
+        "taraudage": "M10",
+        "profondeur": 20,
+        "chanfrein_entree": 1
+      },
+      {
+        "cote": "gauche",
+        "diametre": 6,
+        "profondeur": 15,
+        "fond_conique": true
+      }
+    ],
+    "gorges": [
+      {
+        "position": 125,
+        "largeur": 1.6,
+        "diametre_fond": 28.6,
+        "tolerance_largeur": "+0.14/0"
+      }
+    ],
+    "percages_radiaux": [
+      {
+        "position": 140,
+        "diametre": 5,
+        "traversant": true
+      }
+    ],
+    "meplats": [
+      {
+        "position": 64,
+        "longueur": 30,
+        "distance_axe": 13,
+        "nombre": 2
+      }
+    ],
+    "rainures_clavette": [
+      {
+        "position": 27,
+        "longueur": 20,
+        "largeur": 8,
+        "profondeur": 4,
+        "tolerance_largeur": "P9"
+      }
+    ]
+  },
+  "tolerances_geometriques": [
+    {
+      "type": "battement_simple",
+      "valeur": 0.02,
+      "references": [
+        "A"
+      ],
+      "element": "Portée Ø30 h6"
+    },
+    {
+      "type": "coaxialite",
+      "valeur": 0.01,
+      "diametrale": true,
+      "references": [
+        "A"
+      ],
+      "element": "Portée Ø25 g6"
+    }
+  ],
+  "references": [
+    {
+      "lettre": "A",
+      "element": "Axe de la portée Ø25 k6"
+    }
+  ],
+  "notes": [
+    "Rectification des portées Ø25 et Ø30 après traitement thermique."
+  ]
+}

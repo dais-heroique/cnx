@@ -1,0 +1,47 @@
+{
+  "cartouche": {
+    "client": "Mécanique Dupont",
+    "reference_client": "MD-24-1187",
+    "indice_client": "C",
+    "designation": "Plaque support moteur",
+    "reference_interne": "CNX-0001",
+    "indice": "A",
+    "quantite": 25,
+    "societe": "Atelier CNX"
+  },
+  "matiere": {"designation": "AU4G", "etat": "T4", "brut": "Plat 125x85x22", "certificat": "3.1 selon EN 10204"},
+  "traitements": [
+    {"type": "anodisation", "description": "Anodisation noire 15 µm", "norme": "ISO 7599", "epaisseur_um": 15,
+     "zone": "Épargner l'alésage B (Ø22 H7)"}
+  ],
+  "tolerance_generale": "ISO 2768-mK",
+  "etat_surface": {"ra_general": 3.2, "ra_specifiques": [1.6, 0.8]},
+  "aretes": "Arêtes cassées 0,3 x 45° maxi",
+  "type_piece": "prismatique",
+  "prismatique": {
+    "contour": {"type": "rectangle", "longueur": 120, "largeur": 80, "rayon_angles": 6, "tolerance_longueur": "±0.1"},
+    "epaisseur": 20,
+    "tolerance_epaisseur": "0/-0.05",
+    "percages": [
+      {"x": 10, "y": 10, "diametre": 6.6, "lamage": {"diametre": 11, "profondeur": 6.4},
+       "repetition": {"type": "grille", "nx": 2, "ny": 2, "pas_x": 100, "pas_y": 60}},
+      {"x": 60, "y": 40, "diametre": 22, "tolerance": "H7"},
+      {"x": 60, "y": 40, "diametre": 5, "taraudage": "M5", "profondeur_filet": 10,
+       "repetition": {"type": "circulaire", "nombre": 4, "rayon": 17, "centre_x": 60, "centre_y": 40, "angle_depart": 45}},
+      {"x": 30, "y": 62, "diametre": 8, "taraudage": "M8", "profondeur_filet": 14},
+      {"x": 90, "y": 62, "diametre": 8, "tolerance": "H7", "profondeur": 12},
+      {"face": "gauche", "y": 40, "z": 10, "diametre": 6, "taraudage": "M6", "profondeur_filet": 12}
+    ],
+    "poches": [
+      {"x": 60, "y": 9, "longueur": 50, "largeur": 10, "forme": "oblong", "profondeur": 5}
+    ]
+  },
+  "references": [{"lettre": "A", "element": "Face dessous"}, {"lettre": "B", "element": "Axe de l'alésage Ø22 H7"}],
+  "tolerances_geometriques": [
+    {"type": "planeite", "valeur": 0.02, "element": "Face dessous"},
+    {"type": "perpendicularite", "valeur": 0.02, "diametrale": true, "references": ["A"], "element": "Alésage Ø22 H7"},
+    {"type": "position", "valeur": 0.05, "diametrale": true, "references": ["A", "B"], "element": "Taraudages 4x M5"}
+  ],
+  "notes": ["Marquage de la référence CNX-0001 par micro-percussion, face dessous."],
+  "points_a_verifier": ["Profondeur de la rainure oblongue lue à 5 mm (cote peu lisible sur le plan client)."]
+}

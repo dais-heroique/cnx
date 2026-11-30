@@ -1,0 +1,7 @@
+tests
+docs
+Dockerfile
+*.step
+*.stl
+__pycache__
+.pytest_cache
