@@ -120,26 +120,28 @@ def guide(chemin: Path):
         "marche (plan PDF, STEP, fichier FreeCAD…). Ouvre le PDF et le .FCStd pour voir le résultat.",
         "Si tu utilises Claude Desktop : le quitter complètement (icône près de l'horloge › Quitter) et le relancer.",
     ], numerote=True))
-    L.append(P("Raccourcis créés sur le Bureau : <b>CNX - 1 Déposer les plans clients</b>, <b>CNX - 2 Dossiers de "
-               "fabrication</b>, <b>CNX - Claude Code</b>, <b>CNX - Mode automatique</b>, <b>CNX - Diagnostic</b>. "
-               "Les dossiers sont dans C:\\CNX (entrees, sorties).", "encadre"))
+    L.append(P("Raccourcis créés sur le Bureau : <b>CNX - Interface (déposer les plans)</b>, <b>CNX - Dossiers de "
+               "fabrication</b>, <b>CNX - Claude Code</b>, <b>CNX - Diagnostic</b>. L'installateur propose aussi de "
+               "lancer l'interface au démarrage de Windows. Les dossiers sont dans C:\\CNX (entrees, sorties).", "encadre"))
 
     L.append(P("4. Utilisation au quotidien", "h1"))
-    L.append(P("A. Avec Claude Code (recommandé)", "h2"))
+    L.append(P("A. L'interface : tu déposes, Claude fait tout (recommandé)", "h2"))
     L.append(puces([
-        "Déposer le PDF du client dans <b>CNX - 1 Déposer les plans clients</b>.",
-        "Ouvrir <b>CNX - Claude Code</b> et taper la commande ci-dessous (tu peux ajouter des consignes après le nom).",
+        "Ouvrir <b>CNX - Interface (déposer les plans)</b> : une page s'ouvre dans ton navigateur "
+        "(adresse http://127.0.0.1:8765, visible uniquement sur ce PC).",
+        "Glisser un ou plusieurs PDF de plans clients dans la grande zone (ou cliquer pour les choisir).",
+        "Suivre l'avancement en direct : lecture du plan, zoom sur les cotes, génération… (1 à 3 minutes par plan, "
+        "les plans passent l'un après l'autre).",
+        "Quand c'est terminé : lire les <b>points à vérifier</b>, puis <b>Voir le plan PDF</b>, <b>Ouvrir dans "
+        "FreeCAD</b> ou <b>Ouvrir le dossier</b>. Tous les dossiers déjà générés restent listés en bas de la page.",
     ], numerote=True))
+    L.append(P("La fenêtre noire « CNX - interface » doit rester ouverte (réduite) : la fermer arrête l'interface. "
+               "Un champ « Consignes pour Claude » permet de donner des instructions (ex. origine des cotes).", "petit"))
+    L.append(P("B. Dans Claude Code", "h2"))
+    L.append(P("Ouvrir <b>CNX - Claude Code</b> et taper (le PDF doit être dans C:\\CNX\\entrees) :", "p"))
     L.append(P("/reprendre-plan entrees\\nom_du_plan.pdf", "code"))
-    L.append(P("Claude lit le plan (textes exacts, zoom sur le cartouche et les cotes), génère le dossier, le compare au "
-               "plan client, corrige si besoin, puis te donne la liste des points à vérifier. Compter 1 à 3 minutes.", "p"))
-    L.append(P("B. Avec Claude Desktop", "h2"))
+    L.append(P("C. Dans Claude Desktop", "h2"))
     L.append(P("Nouvelle conversation : « Reprends le plan C:\\CNX\\entrees\\nom_du_plan.pdf ». Même résultat.", "p"))
-    L.append(P("C. Tout seul (mode automatique)", "h2"))
-    L.append(P("Lancer <b>CNX - Mode automatique</b> et laisser la fenêtre ouverte. Chaque PDF déposé dans le dossier "
-               "d'entrée est traité automatiquement ; il est ensuite rangé dans <b>entrees\\traites</b> (ou "
-               "<b>entrees\\erreurs</b> en cas de problème). Le compte rendu de Claude est dans chaque dossier "
-               "(compte_rendu_claude.md).", "p"))
     L.append(P("D. Toujours avant de lancer une pièce", "h2"))
     L.append(P("Lire les <b>points à vérifier</b> (fin du compte rendu et fichier _rapport.md) et contrôler les cotes "
                "importantes sur le plan généré. L'IA signale ses doutes, mais un contrôle humain reste nécessaire, "
@@ -158,7 +160,25 @@ def guide(chemin: Path):
         "…_freecad.FCMacro du dossier › Exécuter.",
     ]))
 
-    L.append(P("6. Dépannage", "h1"))
+    L.append(P("6. Installation à la main (commandes terminal)", "h1"))
+    L.append(P("L'installateur fait tout cela automatiquement. Pour le faire soi-même : ouvrir <b>PowerShell</b> "
+               "(menu Démarrer › taper PowerShell) et lancer, dans l'ordre :", "p"))
+    for ligne in ("winget install -e --id Python.Python.3.12 --scope user",
+                  "winget install -e --id Anthropic.ClaudeCode",
+                  "winget install -e --id FreeCAD.FreeCAD"):
+        L.append(P(ligne, "code"))
+    L.append(P("Variante officielle pour Claude Code : <font face='Courier'>irm https://claude.ai/install.ps1 | iex</font>. "
+               "Fermer puis rouvrir PowerShell, puis se connecter à ton compte Claude (une seule fois) :", "p"))
+    L.append(P("claude", "code"))
+    L.append(P("Installer CNX (code extrait du kit dans C:\\CNX\\programme) et le brancher sur Claude :", "p"))
+    for ligne in ("cd C:\\CNX\\programme",
+                  "py -3.12 scripts\\installer.py --dossier C:\\CNX --societe \"Mon atelier\"",
+                  "claude mcp list",
+                  "C:\\CNX\\programme\\cnx_interface.bat"):
+        L.append(P(ligne, "code"))
+    L.append(P("« claude mcp list » doit afficher « cnx … Connected ». La dernière commande ouvre l'interface.", "petit"))
+
+    L.append(P("7. Dépannage", "h1"))
     L.append(tableau([
         ["Problème", "Solution"],
         ["« winget est absent »", "Installer « Programme d'installation d'application » (App Installer) depuis le "
@@ -169,13 +189,17 @@ def guide(chemin: Path):
          "le rouvrir."],
         ["/reprendre-plan inconnu dans Claude Code", "Fermer et rouvrir Claude Code. Lancer « CNX - Diagnostic » : "
          "toutes les lignes doivent être [OK]."],
+        ["L'interface affiche « Claude Code n'est pas connecté »", "Ouvrir « CNX - Claude Code », se connecter avec ton "
+         "compte Claude, puis cliquer sur « Relancer » dans l'interface."],
+        ["La page de l'interface ne s'ouvre pas", "Lancer « CNX - Interface » ; si la fenêtre noire affiche une erreur, "
+         "relancer INSTALLER_CNX.bat. Adresse : http://127.0.0.1:8765"],
         ["Pas de fichier .FCStd", "FreeCAD n'était pas détecté : relancer INSTALLER_CNX.bat (il le détectera), ou "
          "utiliser la macro …_freecad.FCMacro."],
         ["Claude demande de se connecter", "Ouvrir « CNX - Claude Code » et suivre la connexion avec ton compte Claude."],
         ["Désinstaller", "DESINSTALLER_CNX.bat (tes plans et dossiers générés sont conservés)."],
     ], [52 * mm, 122 * mm]))
 
-    L.append(P("7. Gratuit et sans licence", "h1"))
+    L.append(P("8. Gratuit et sans licence", "h1"))
     L.append(P("FreeCAD (licence LGPL), Python, CadQuery/OpenCascade et CNX sont gratuits, sans compte ni licence, "
                "installables sur autant de PC que tu veux. Claude utilise ton abonnement existant. SolidWorks n'est "
                "pas nécessaire : le PC qui porte la licence SolidWorks peut rester éteint.", "p"))

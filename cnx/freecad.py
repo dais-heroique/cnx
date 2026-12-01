@@ -228,6 +228,8 @@ def construire(chemin_fcstd=None):
 
     doc.recompute()
     chemin_fcstd = chemin_fcstd or os.path.join(dossier, DONNEES["fcstd"])
+    if os.path.exists(chemin_fcstd):
+        os.remove(chemin_fcstd)  # évite le fichier de sauvegarde .FCBak lors d'une régénération
     doc.saveAs(chemin_fcstd)
     return doc, chemin_fcstd
 

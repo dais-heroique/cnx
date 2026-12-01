@@ -175,14 +175,39 @@ $VenvPython = Join-Path $Programme ".venv\Scripts\python.exe"
 
 # 5 -------------------------------------------------------------------------------------------
 Titre "5/7 Raccourcis sur le Bureau"
-Creer-Raccourci "CNX - 1 Déposer les plans clients" $Entrees "" "" ""
-Creer-Raccourci "CNX - 2 Dossiers de fabrication" $Sorties "" "" ""
+$interface = Join-Path $Programme "cnx_interface.bat"
+if (Test-Path $interface) { Creer-Raccourci "CNX - Interface (déposer les plans)" $interface "" $Programme "" }
+Creer-Raccourci "CNX - Dossiers de fabrication" $Sorties "" "" ""
 if ($Claude) {
     Creer-Raccourci "CNX - Claude Code" "powershell.exe" "-NoExit -Command `"Write-Host 'Taper : /reprendre-plan entrees\nom_du_plan.pdf' -ForegroundColor Cyan; & '$Claude'`"" $Dossier ""
 }
-$lanceur = Join-Path $Programme "cnx_surveiller.bat"
-if (Test-Path $lanceur) { Creer-Raccourci "CNX - Mode automatique" $lanceur "" $Programme "" }
 Creer-Raccourci "CNX - Diagnostic" "powershell.exe" "-NoExit -Command `"& '$VenvPython' -m cnx.cli diagnostic`"" $Programme ""
+# anciens raccourcis des versions précédentes
+$bureauAncien = [Environment]::GetFolderPath("Desktop")
+if ($bureauAncien) {
+    foreach ($ancien in @("CNX - 1 Déposer les plans clients.lnk", "CNX - 2 Dossiers de fabrication.lnk", "CNX - Mode automatique.lnk")) {
+        $f = Join-Path $bureauAncien $ancien
+        if (Test-Path $f) { Remove-Item $f -Force -ErrorAction SilentlyContinue }
+    }
+}
+if (Test-Path $interface) {
+    $rep = Question "Lancer l'interface CNX automatiquement au démarrage de Windows (fenêtre réduite) ? o/n" "o"
+    if ($rep -match "^[oOyY]") {
+        try {
+            $demarrage = [Environment]::GetFolderPath("Startup")
+            if (-not $demarrage) { $demarrage = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Startup" }
+            New-Item -ItemType Directory -Force -Path $demarrage | Out-Null
+            $sh = New-Object -ComObject WScript.Shell
+            $lnk = $sh.CreateShortcut((Join-Path $demarrage "CNX - Interface.lnk"))
+            $lnk.TargetPath = $interface
+            $lnk.Arguments = "--sans-navigateur"
+            $lnk.WorkingDirectory = $Programme
+            $lnk.WindowStyle = 7
+            $lnk.Save()
+            Ok "Démarrage automatique activé (l'interface tourne en fond, fenêtre réduite)"
+        } catch { Alerte "Démarrage automatique non configuré : $($_.Exception.Message)" }
+    }
+}
 
 # 6 -------------------------------------------------------------------------------------------
 Titre "6/7 Connexion à ton compte Claude"
@@ -198,17 +223,17 @@ if ($Claude) {
 # 7 -------------------------------------------------------------------------------------------
 Titre "7/7 Terminé"
 $essai = Join-Path $Sorties "_ESSAI_CNX"
-if (Test-Path $essai) {
-    Ok "Pièce d'essai générée : $essai"
-    Start-Process explorer.exe $essai
-}
+if (Test-Path $essai) { Ok "Pièce d'essai générée : $essai" }
 Write-Host ""
 Write-Host "  Utilisation :" -ForegroundColor White
-Write-Host "   - Déposer le PDF client dans « CNX - 1 Déposer les plans clients » (Bureau)."
-Write-Host "   - Ouvrir « CNX - Claude Code » et taper :  /reprendre-plan entrees\nom_du_plan.pdf"
-Write-Host "     ou dans Claude Desktop :  Reprends le plan $Entrees\nom_du_plan.pdf"
-Write-Host "   - Ou lancer « CNX - Mode automatique » : chaque PDF déposé est traité tout seul."
-Write-Host "   - Résultat dans « CNX - 2 Dossiers de fabrication » : plan PDF, STEP, fichier FreeCAD (.FCStd), DXF."
-Write-Host "   - Si Claude Desktop est ouvert : le quitter complètement puis le relancer pour voir CNX."
+Write-Host "   1. Ouvrir « CNX - Interface (déposer les plans) » sur le Bureau (page dans ton navigateur)."
+Write-Host "   2. Glisser les PDF des plans clients dans la page : Claude fait tout (1 à 3 min par plan)."
+Write-Host "   3. Cliquer sur « Voir le plan PDF », « Ouvrir dans FreeCAD » ou « Ouvrir le dossier »."
+Write-Host "   Autres possibilités : « CNX - Claude Code » puis /reprendre-plan entrees\nom_du_plan.pdf,"
+Write-Host "   ou Claude Desktop : « Reprends le plan $Entrees\nom_du_plan.pdf »."
 Write-Host ""
+if (Test-Path $interface) {
+    $rep = Question "Ouvrir l'interface maintenant ? o/n" "o"
+    if ($rep -match "^[oOyY]") { Start-Process -FilePath $interface -WorkingDirectory $Programme -WindowStyle Minimized }
+}
 try { Stop-Transcript | Out-Null } catch {}

@@ -29,12 +29,30 @@ Le kit et le guide PDF se fabriquent avec `python kit/construire_kit.py` (sortie
 Tout le détail (étapes, utilisation, FreeCAD, dépannage) est dans
 `Guide_installation_CNX.pdf`, inclus dans le kit.
 
-Installation manuelle (développeur) : `python scripts/installer.py` (ou `installer_windows.bat` / `installer.sh`).
+Installation à la main, dans PowerShell :
+```powershell
+winget install -e --id Python.Python.3.12 --scope user
+winget install -e --id Anthropic.ClaudeCode      # ou : irm https://claude.ai/install.ps1 | iex
+winget install -e --id FreeCAD.FreeCAD
+# fermer et rouvrir PowerShell, puis :
+claude                                            # connexion à ton compte Claude (une fois), puis /exit
+cd C:\CNX\programme                              # code CNX (dossier cnx-source du kit)
+py -3.12 scripts\installer.py --dossier C:\CNX --societe "Mon atelier"
+claude mcp list                                   # doit afficher : cnx ... Connected
+C:\CNX\programme\cnx_interface.bat               # ouvre l'interface
+```
 À tout moment : raccourci **CNX - Diagnostic** (ou `python -m cnx.cli diagnostic`).
 
 ## Utilisation
 
-### Avec Claude Code (recommandé)
+### L'interface : tu déposes, Claude fait tout (recommandé)
+Raccourci **CNX - Interface (déposer les plans)** : une page s'ouvre (http://127.0.0.1:8765, accessible
+uniquement depuis ce PC). Glisse un ou plusieurs PDF clients dedans : chaque plan est traité par Claude Code
+(ton abonnement), l'avancement s'affiche en direct (lecture du plan, zoom, génération…), puis
+**Voir le plan PDF**, **Ouvrir dans FreeCAD**, **Ouvrir le dossier** et la liste des points à vérifier.
+Tous les dossiers déjà générés restent listés. En ligne de commande : `python -m cnx.cli interface`.
+
+### Avec Claude Code
 Déposer le PDF dans **CNX - 1 Déposer les plans clients** (Bureau), ouvrir **CNX - Claude Code**, puis :
 ```
 /reprendre-plan entrees\plan_client.pdf

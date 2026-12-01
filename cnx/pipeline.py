@@ -6,6 +6,7 @@ import io
 import json
 import os
 import zipfile
+from pathlib import Path
 
 from pydantic import ValidationError
 
@@ -169,6 +170,8 @@ def generer_dossier(spec: SpecPiece, dossier: str, avec_3d: bool = True, macro_s
         fichiers.append(base + "_freecad.FCMacro")
         if os.environ.get("CNX_FREECAD_AUTO", "1") != "0" and fc.trouver_freecadcmd():
             ok, msg = fc.creer_fcstd(os.path.abspath(chemin_macro), os.path.abspath(os.path.join(dossier, base + ".FCStd")))
+            for bak in Path(dossier).glob("*.FCBak"):
+                bak.unlink(missing_ok=True)
             if ok:
                 fichiers.append(base + ".FCStd")
                 freecad_info = "fichier FreeCAD créé"

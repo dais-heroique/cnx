@@ -174,6 +174,24 @@ def main():
         lanceur.chmod(0o755)
     print(f"    {lanceur}")
 
+    etape("Lanceur de l'interface glisser-déposer")
+    if WINDOWS:
+        lanceur_i = RACINE / "cnx_interface.bat"
+        lignes = ["@echo off", "chcp 65001 >nul", "title CNX - interface (laisser ouvert)", f'cd /d "{RACINE}"']
+        for k, v in env.items():
+            lignes.append(f'set "{k}={v}"')
+        lignes += [f'"{py}" -m cnx.cli interface --entrees "{entrees}" -o "{sorties}" %*', "if errorlevel 1 pause"]
+        lanceur_i.write_text("\r\n".join(lignes) + "\r\n", encoding="utf-8")
+    else:
+        lanceur_i = RACINE / "cnx_interface.sh"
+        lignes = ["#!/bin/sh", f'cd "{RACINE}"']
+        for k, v in env.items():
+            lignes.append(f'export {k}="{v}"')
+        lignes.append(f'exec "{py}" -m cnx.cli interface --entrees "{entrees}" -o "{sorties}" "$@"')
+        lanceur_i.write_text("\n".join(lignes) + "\n", encoding="utf-8")
+        lanceur_i.chmod(0o755)
+    print(f"    {lanceur_i}")
+
     etape("Vérification")
     lancer([py, "-m", "cnx.cli", "diagnostic"], env=dict(os.environ, **env))
     if not args.sans_test:
@@ -192,6 +210,7 @@ def main():
 Installation terminée.
   - Déposer les plans clients (PDF) dans : {entrees}
   - Les dossiers de fabrication arrivent dans : {sorties}
+  - Interface      : {RACINE / ('cnx_interface.bat' if WINDOWS else 'cnx_interface.sh')}  (glisser-déposer les PDF, Claude fait tout)
   - Claude Desktop : « Reprends le plan {entrees / 'mon_plan.pdf'} » (ou le menu + > cnx > reprise_plan_client)
   - Claude Code    : /reprendre-plan {entrees / 'mon_plan.pdf'}
   - Automatique    : {RACINE / ('cnx_surveiller.bat' if WINDOWS else 'cnx_surveiller.sh')}  (traite chaque PDF déposé)

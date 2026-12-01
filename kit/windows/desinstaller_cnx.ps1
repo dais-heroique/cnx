@@ -27,6 +27,8 @@ if (Test-Path $cmd) { Remove-Item $cmd -Force }
 
 $bureau = [Environment]::GetFolderPath("Desktop")
 Get-ChildItem -Path $bureau -Filter "CNX - *.lnk" -ErrorAction SilentlyContinue | Remove-Item -Force
+$demarrage = [Environment]::GetFolderPath("Startup")
+if ($demarrage) { Remove-Item (Join-Path $demarrage "CNX - Interface.lnk") -Force -ErrorAction SilentlyContinue }
 $prog = Join-Path $Dossier "programme"
 if (Test-Path $prog) { Remove-Item $prog -Recurse -Force; Write-Host "Programme supprimé : $prog" }
 Write-Host "Désinstallation terminée (dossiers de travail conservés dans $Dossier)."
