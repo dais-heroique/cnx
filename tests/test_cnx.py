@@ -73,3 +73,29 @@ def test_extraction_ia_avec_modele_simule(monkeypatch):
     res = ia.extraire_spec(b"%PDF-1.4 faux")
     assert res["valide"] and res["spec"]["type_piece"] in ("prismatique", "revolution")
     assert len(res["usage"]) == 2
+
+
+def test_moteur_claude_code_simule(tmp_path, monkeypatch):
+    """cnx auto avec un faux exécutable « claude » : vérifie la config MCP passée et la lecture du résultat."""
+    from cnx import cli
+    faux = tmp_path / "claude"
+    trace = tmp_path / "args.json"
+    faux.write_text(
+        "#!" + sys.executable + "\n"
+        "import json, sys, os, pathlib\n"
+        f"pathlib.Path({str(trace)!r}).write_text(json.dumps(sys.argv[1:]))\n"
+        "cfg = json.load(open(sys.argv[sys.argv.index('--mcp-config') + 1]))\n"
+        "sortie = pathlib.Path(cfg['mcpServers']['cnx']['env']['CNX_SORTIES']) / 'REF-1'\n"
+        "sortie.mkdir(parents=True)\n"
+        "(sortie / 'REF-1_spec.json').write_text(json.dumps({'points_a_verifier': ['cote X']}))\n"
+        "print(json.dumps({'type': 'result', 'is_error': False, 'result': 'Fini.\\nDOSSIER: ' + str(sortie)}))\n",
+        encoding="utf-8")
+    faux.chmod(0o755)
+    monkeypatch.setenv("CNX_CLAUDE", str(faux))
+    pdf = tmp_path / "plan.pdf"
+    pdf.write_bytes(b"%PDF-1.4 test")
+    res = cli._auto(pdf, tmp_path / "sorties")
+    args = json.loads(trace.read_text())
+    assert "-p" in args and "mcp__cnx__*" in args and "--strict-mcp-config" in args
+    assert res["points_a_verifier"] == ["cote X"]
+    assert (Path(res["dossier"]) / "plan_client_plan.pdf").exists()

@@ -624,12 +624,13 @@ def _cartouche(t: Toile, spec: SpecPiece, x, y, echelle_txt, format_txt, masse_k
             if val and taille:
                 v = str(val)
                 tl = taille
-                while largeur_texte(v, tl) > w - 2 and tl > 1.6:
+                gras = lib == "Désignation"
+                while largeur_texte(v, tl, gras) > w - 2 and tl > 1.6:
                     tl -= 0.2
-                if largeur_texte(v, tl) > w - 2:
-                    lignes = couper(v, tl, w - 2)[:2]
+                if largeur_texte(v, tl, gras) > w - 2:
+                    lignes = couper(v, tl, w - 2, gras)[:2]
                     for k, ln in enumerate(lignes):
-                        t.texte(xc + 1, yc + hrow - 4.0 - k * tl * 1.3, ln, tl)
+                        t.texte(xc + 1, yc + hrow - 4.0 - k * tl * 1.3, ln, tl, gras=gras)
                 else:
                     ybase = yc + (hrow - tl) / 2 - (0.6 if lib else 0)
                     t.texte(xc + 1, ybase, v, tl, gras=(lib == "Désignation"))
@@ -857,6 +858,11 @@ def rendre_pdf(spec: SpecPiece, dessin: Dessin, sortie, iso: list | None = None)
             Zone(bloc_droite + 6, zv.y0, zv.x1, zv.y1),
             Zone(zv.x0, zv.y0, zv.x1, bloc_bas - 4),
         ]
+        if col:  # place libre sous les tableaux de la colonne de droite
+            blocs_c = ([retenu["bloc_notes"]] if retenu["notes_dans_col"] else []) + retenu["blocs"]
+            bas_tableaux = col.y1 - sum(b.hauteur + 3 for b in blocs_c)
+            haut_iso = min(bas_tableaux - 4, (P["droite"].y0 - info["mr"]["bas"] - 4) if vr else bas_tableaux - 4)
+            candidats.append(Zone(max(droite_col1, bloc_droite if vr else droite_col1) + 6, zv.y0, col.x1, haut_iso))
         candidats = [z for z in candidats if z.w > 30 and z.h > 30]
         if candidats:
             z = max(candidats, key=lambda z: min(z.w, z.h * 1.2))

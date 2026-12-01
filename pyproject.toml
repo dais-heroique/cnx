@@ -21,11 +21,11 @@ dependencies = [
 
 [project.optional-dependencies]
 # Serveur MCP + lecture des PDF clients (images, textes positionnés)
-mcp = ["mcp>=1.10", "pymupdf>=1.24"]
+mcp = ["mcp>=1.10", "pymupdf>=1.24,<2"]
 # Modèle 3D (STEP/STL, vue isométrique) — moteur OpenCascade gratuit
 cad = ["cadquery>=2.4"]
 web = ["uvicorn>=0.29"]
-tout = ["mcp>=1.10", "pymupdf>=1.24", "cadquery>=2.4", "uvicorn>=0.29", "pytest>=8"]
+tout = ["mcp>=1.10", "pymupdf>=1.24,<2", "cadquery>=2.4", "uvicorn>=0.29", "pytest>=8"]
 
 [project.scripts]
 cnx = "cnx.cli:main"

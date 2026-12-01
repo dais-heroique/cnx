@@ -27,6 +27,7 @@ from .normes import filetages as _fil
 from .normes.matieres import trouver_matiere
 from .normes.tolerances import ajustement_iso286, parse_classe_iso2768, tolerance_generale_iso2768, tolerances_geometriques_iso2768
 from .normes.traitements import TRAITEMENTS, trouver_traitement
+from .consignes import CONVENTIONS, PROCEDURE
 from .pipeline import controles_metier, generer_dossier, valider_spec
 from .spec import SpecPiece
 
@@ -34,15 +35,7 @@ ENTREES = Path(os.environ.get("CNX_ENTREES", Path.home() / "CNX" / "entrees")).e
 SORTIES = Path(os.environ.get("CNX_SORTIES", Path.home() / "CNX" / "sorties")).expanduser()
 EXEMPLES = Path(__file__).resolve().parent.parent / "exemples"
 
-INSTRUCTIONS = """Serveur CNX : reprise de plans clients 2D (PDF) pour l'usinage.
-Méthode recommandée :
-1. lister_plans -> choisir le PDF ; analyser_plan_pdf -> textes exacts + images des pages.
-2. zoomer_plan sur les zones denses (cartouche, cotes, notes, tolérances) jusqu'à tout lire.
-3. obtenir_schema_spec -> écrire la spécification JSON (conventions de repère : voir le schéma).
-4. valider_specification -> corriger jusqu'à 0 erreur.
-5. generer_dossier_fabrication -> plan PDF + STEP + DXF + macro SolidWorks + rapport ; examiner l'aperçu
-   renvoyé et le comparer au plan client (comparer_plans), corriger la spec et régénérer si besoin.
-6. Restituer les 'points à vérifier' à l'humain. Ne jamais inventer une cote sans la signaler."""
+INSTRUCTIONS = "Serveur CNX : reprise de plans clients 2D (PDF) pour l'usinage.\n" + PROCEDURE
 
 mcp = _Serveur("cnx-plans", instructions=INSTRUCTIONS)
 
@@ -76,19 +69,27 @@ def lister_plans(dossier: str = "") -> str:
 
 @mcp.tool()
 def analyser_plan_pdf(chemin: str, avec_images: bool = True, dpi: int = 110) -> list:
-    """Analyse un plan client PDF : textes positionnés (cotes exactes si PDF vectoriel), détections
-    (matière, traitements, ajustements, filetages, rugosités, tolérance générale) et image de chaque page.
-    Les positions sont en mm depuis le coin haut-gauche de la page."""
+    """Analyse un plan client PDF : détections automatiques (matière, traitements, tolérance générale,
+    ajustements, filetages, rugosités...), tous les textes avec leur position (cotes exactes si le PDF vient
+    d'une CAO) et l'image de chaque page. Positions : x,y en mm depuis le coin haut-gauche ; angle si texte tourné."""
     from .pdf_client import analyser_pdf, rendre_page_png
     p = _chemin_pdf(chemin)
-    a = analyser_pdf(str(p))
-    resume = {k: v for k, v in a.items() if k != "pages"}
-    resume["pages"] = []
+    a = analyser_pdf(str(p), max_spans=1200)
+    lignes = [f"Fichier : {p}", f"{a['nb_pages']} page(s). {a['remarque']}",
+              "DÉTECTIONS : " + json.dumps({k: v for k, v in a["detections"].items() if v}, ensure_ascii=False)]
     for pg in a["pages"]:
-        resume["pages"].append({k: v for k, v in pg.items() if k not in ("texte_brut",)})
-    sortie = [json.dumps(resume, ensure_ascii=False)[:90000]]
+        lignes.append(f"\n--- PAGE {pg['page']} ({pg['format']}, {pg['largeur_mm']} x {pg['hauteur_mm']} mm) ---")
+        if pg["textes_zone_cartouche_probable"]:
+            lignes.append("Zone cartouche probable : " + " | ".join(t["texte"] for t in pg["textes_zone_cartouche_probable"]))
+        lignes.append("Textes (texte@x,y[,angle]) :")
+        lignes.append("; ".join(f"{t['texte']}@{t['x_mm']:g},{t['y_mm']:g}" + (f",{t['angle']}°" if t["angle"] else "")
+                                for t in pg["textes"]))
+    texte = "\n".join(lignes)
+    if len(texte) > 45000:
+        texte = texte[:45000] + "\n[... textes tronqués : utiliser zoomer_plan sur les zones restantes]"
+    sortie = [texte]
     if avec_images:
-        for i in range(min(a["nb_pages"], 4)):
+        for i in range(min(a["nb_pages"], 3)):
             sortie.append(_png(rendre_page_png(str(p), i + 1, dpi=dpi)))
     return sortie
 
@@ -105,7 +106,6 @@ def zoomer_plan(chemin: str, page: int = 1, x0: float = 0, y0: float = 0, x1: fl
 @mcp.tool()
 def obtenir_schema_spec() -> str:
     """Schéma JSON de la spécification de pièce + conventions de repère + deux exemples complets."""
-    from .ia import CONVENTIONS
     ex = {}
     for nom in ("plaque_support", "axe_entrainement"):
         f = EXEMPLES / f"{nom}.json"
@@ -213,46 +213,18 @@ def info_traitement(texte: str = "") -> str:
 
 
 @mcp.tool()
-def traiter_plan_automatiquement(chemin: str, consignes: str = "") -> list:
-    """Chaîne complète sans intervention : lecture du plan par Claude via l'API (ANTHROPIC_API_KEY requise sur
-    la machine du serveur), génération du dossier, contrôle croisé par Claude et correction éventuelle."""
-    from .ia import extraire_spec, verifier
-    from .pdf_client import rendre_page_png
-    p = _chemin_pdf(chemin)
-    pdf = p.read_bytes()
-    ext = extraire_spec(pdf, consignes)
-    if not ext["valide"]:
-        return [json.dumps({"erreur": "Spécification non valide", **ext}, ensure_ascii=False)]
-    spec = SpecPiece.model_validate(ext["spec"])
-    if os.environ.get("CNX_SOCIETE"):
-        spec.cartouche.societe = spec.cartouche.societe or os.environ["CNX_SOCIETE"]
-    dossier = SORTIES / spec.reference_fichier()
-    res = generer_dossier(spec, str(dossier))
-    ver = verifier(pdf, Path(res["plan_pdf"]).read_bytes(), spec)
-    if ver.get("spec_corrigee") and ver.get("ecarts"):
-        spec = SpecPiece.model_validate(ver["spec_corrigee"])
-        res = generer_dossier(spec, str(dossier))
-    res["analyse_ia"] = ext["analyse"]
-    res["ecarts_corriges"] = ver.get("ecarts", [])
-    return [json.dumps(res, ensure_ascii=False, indent=1), _png(rendre_page_png(res["plan_pdf"], 1, dpi=100))]
-
-
-@mcp.tool()
 def etat_serveur() -> str:
-    """Configuration du serveur : dossiers, disponibilité du modèle 3D (CadQuery), clé API."""
+    """Configuration du serveur : dossiers d'entrée/sortie, disponibilité du modèle 3D (CadQuery)."""
     return json.dumps({
-        "entrees": str(ENTREES), "sorties": str(SORTIES), "cadquery": cad3d.disponible(),
-        "cle_api_anthropic": bool(os.environ.get("ANTHROPIC_API_KEY")), "societe": os.environ.get("CNX_SOCIETE", ""),
+        "entrees": str(ENTREES), "sorties": str(SORTIES), "modele_3d_cadquery": cad3d.disponible(),
+        "societe": os.environ.get("CNX_SOCIETE", ""),
     }, ensure_ascii=False)
 
 
 @mcp.prompt()
 def reprise_plan_client(chemin_pdf: str) -> str:
     """Procédure complète de reprise d'un plan client."""
-    return (f"Reprends le plan client {chemin_pdf} pour l'atelier.\n{INSTRUCTIONS}\n"
-            "Lis absolument tout : cartouche (client, n° de plan, indice, désignation, matière, traitement, tolérance "
-            "générale, état de surface), toutes les vues et cotes, tolérances et ajustements, filetages, chanfreins, "
-            "notes. Termine par un résumé : fichiers générés, hypothèses prises, points à vérifier.")
+    return f"Reprends le plan client {chemin_pdf} pour l'atelier et génère le dossier de fabrication.\n{PROCEDURE}"
 
 
 def main():
