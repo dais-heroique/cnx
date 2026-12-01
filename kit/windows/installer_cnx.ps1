@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 <#
-  CNX - installation du PC 1 (le PC avec Claude, SANS SolidWorks)
+  CNX - installation (un seul PC : celui avec Claude ; SolidWorks n'est pas nécessaire)
   Installe et configure :
     - Python 3.12, Claude Code (terminal), Claude Desktop (facultatif), FreeCAD (CAO gratuite) via winget
     - CNX (moteur de plans + serveur MCP) dans C:\CNX\programme
@@ -11,6 +11,7 @@
 param(
     [string]$Dossier = "C:\CNX",
     [string]$Societe = "",
+    [string]$Sorties = "",
     [switch]$SansClaudeDesktop,
     [switch]$SansFreeCAD,
     [switch]$Silencieux
@@ -113,11 +114,11 @@ elseif (Test-Path (Join-Path $Kit "..\..\pyproject.toml")) { $Source = (Resolve-
 else { Write-Host "Code CNX introuvable à côté de ce script (dossier cnx-source)." -ForegroundColor Red; exit 1 }
 
 New-Item -ItemType Directory -Force -Path $Dossier | Out-Null
-try { Start-Transcript -Path (Join-Path $Dossier "installation_pc1.log") -Append | Out-Null } catch {}
+try { Start-Transcript -Path (Join-Path $Dossier "installation_cnx.log") -Append | Out-Null } catch {}
 
 Write-Host ""
 Write-Host "  ============================================================" -ForegroundColor White
-Write-Host "   CNX - installation du PC 1 (Claude + FreeCAD, sans SolidWorks)" -ForegroundColor White
+Write-Host "   CNX - installation (Claude + FreeCAD, SolidWorks inutile)" -ForegroundColor White
 Write-Host "   Aucune clé API, aucun abonnement en plus." -ForegroundColor White
 Write-Host "  ============================================================" -ForegroundColor White
 
@@ -125,16 +126,7 @@ Write-Host "  ============================================================" -For
 Titre "1/7 Réglages"
 if (-not $Societe) { $Societe = Question "Nom de ton atelier (affiché dans le cartouche des plans)" "" }
 $Entrees = Join-Path $Dossier "entrees"
-$SortiesDefaut = Join-Path $Dossier "sorties"
-$Sorties = $SortiesDefaut
-$od = $env:OneDrive
-Info "Où envoyer les dossiers de fabrication générés ? (pour les retrouver sur le PC SolidWorks)"
-Info "  1 = $SortiesDefaut (copie manuelle, clé USB ou transfert de fichiers du logiciel d'accès à distance)"
-if ($od) { Info "  2 = OneDrive : $od\CNX\sorties (synchronisé automatiquement avec l'autre PC, même compte Microsoft)" }
-Info "  3 = autre dossier (Google Drive, Dropbox, dossier réseau...)"
-$choix = Question "Ton choix" "1"
-if ($choix -eq "2" -and $od) { $Sorties = Join-Path $od "CNX\sorties" }
-elseif ($choix -eq "3") { $Sorties = Question "Chemin complet du dossier" $SortiesDefaut }
+if (-not $Sorties) { $Sorties = Join-Path $Dossier "sorties" }
 Ok "Plans clients à déposer dans : $Entrees"
 Ok "Dossiers générés dans      : $Sorties"
 
@@ -178,7 +170,7 @@ $argsInst = @((Join-Path $Programme "scripts\installer.py"), "--dossier", $Dossi
 if ($Societe) { $argsInst += @("--societe", $Societe) }
 if ($FreeCADCmd) { $argsInst += @("--freecad", $FreeCADCmd) }
 & $Python @argsInst
-if ($LASTEXITCODE -ne 0) { Alerte "L'installation de CNX a signalé une erreur (code $LASTEXITCODE) : voir le journal $Dossier\installation_pc1.log" }
+if ($LASTEXITCODE -ne 0) { Alerte "L'installation de CNX a signalé une erreur (code $LASTEXITCODE) : voir le journal $Dossier\installation_cnx.log" }
 $VenvPython = Join-Path $Programme ".venv\Scripts\python.exe"
 
 # 5 -------------------------------------------------------------------------------------------

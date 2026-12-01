@@ -126,6 +126,7 @@ def rapport_markdown(spec: SpecPiece, dessin, infos: dict, fichiers: list[str]) 
 
 
 def generer_dossier(spec: SpecPiece, dossier: str, avec_3d: bool = True, macro_solidworks: bool = True) -> dict:
+    # macro SolidWorks : uniquement si CNX_SOLIDWORKS=1 (SolidWorks n'est plus nécessaire, FreeCAD le remplace)
     """Écrit tous les livrables dans 'dossier'. Retourne un résumé (chemins, infos, avertissements)."""
     os.makedirs(dossier, exist_ok=True)
     base = spec.reference_fichier()
@@ -176,7 +177,7 @@ def generer_dossier(spec: SpecPiece, dossier: str, avec_3d: bool = True, macro_s
                 freecad_info = "échec : " + msg
         else:
             freecad_info = "FreeCAD non trouvé : lancer la macro .FCMacro dans FreeCAD"
-    if macro_solidworks and solide is not None and os.environ.get("CNX_SOLIDWORKS", "1") != "0":
+    if macro_solidworks and solide is not None and os.environ.get("CNX_SOLIDWORKS", "0") == "1":
         with open(os.path.join(dossier, base + "_import_solidworks.swb"), "w", encoding="cp1252", errors="replace") as f:
             f.write(generer_macro(spec, base).replace("\n", "\r\n"))
         fichiers.append(base + "_import_solidworks.swb")

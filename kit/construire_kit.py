@@ -3,9 +3,8 @@
   python kit/construire_kit.py [dossier_sortie]
 
 Produit :
-  CNX_Kit_PC1_Claude.zip       PC avec Claude (sans SolidWorks) : tout le système + FreeCAD
-  CNX_Kit_PC2_SolidWorks.zip   PC avec la licence SolidWorks (sans Claude) : réception des pièces
-  Guide_installation_CNX.pdf   (aussi inclus dans chaque kit)
+  CNX_Kit_Installation.zip     tout le système sur un seul PC (celui avec Claude) + FreeCAD
+  Guide_installation_CNX.pdf   (aussi inclus dans le kit)
 """
 
 from __future__ import annotations
@@ -79,49 +78,40 @@ def guide(chemin: Path):
                             bottomMargin=16 * mm, title="Guide d'installation CNX", author="CNX")
     L = []
     L.append(P("CNX - guide d'installation", "titre"))
-    L.append(P("Reprise automatique des plans clients pour l'usinage, avec ton abonnement Claude et des logiciels "
-               "gratuits. Deux ordinateurs, aucune clé API, aucune licence à acheter.", "soustitre"))
+    L.append(P("Reprise automatique des plans clients pour l'usinage, sur un seul ordinateur : ton abonnement Claude "
+               "et des logiciels gratuits. Aucune clé API, aucune licence à acheter, SolidWorks n'est pas nécessaire.",
+               "soustitre"))
 
-    L.append(P("1. Qui fait quoi", "h1"))
-    L.append(tableau([
-        ["", "PC 1 - « PC Claude »", "PC 2 - « PC SolidWorks »"],
-        ["Rôle", "Fait tout le travail : Claude lit le plan client, CNX génère le dossier de fabrication.",
-         "Reçoit seulement les dossiers. Rien n'y est connecté à Claude."],
-        ["Logiciels installés", "Python, Claude Code (+ Claude Desktop si tu veux), FreeCAD (CAO gratuite), CNX.",
-         "Rien d'obligatoire. FreeCAD en option. SolidWorks reste tel quel."],
-        ["Kit", "CNX_Kit_PC1_Claude.zip", "CNX_Kit_PC2_SolidWorks.zip"],
-        ["SolidWorks", "Pas nécessaire : FreeCAD le remplace (gratuit, sans licence).",
-         "Facultatif : la macro fournie importe la pièce si tu veux l'utiliser."],
-    ], [30 * mm, 72 * mm, 72 * mm]))
-    L.append(Spacer(1, 6))
-    L.append(P("Pour chaque plan client, le dossier généré contient :", "p"))
+    L.append(P("1. Ce que fait CNX", "h1"))
+    L.append(P("Tu déposes le PDF du plan client, Claude le lit (cotes, tolérances, matière, traitements, cartouche…) "
+               "et CNX génère le dossier de fabrication. Tout se passe sur le PC où Claude est installé ; "
+               "<b>FreeCAD</b> (gratuit) remplace SolidWorks.", "p"))
     L.append(tableau([
         ["Fichier", "À quoi il sert"],
         ["…_plan.pdf", "Plan de fabrication coté (vues, tolérances, ajustements, traitements, cartouche) à imprimer pour l'atelier."],
         ["….FCStd", "Pièce 3D + mise en plan dans FreeCAD (modifiable, cotable, exportable en PDF/DXF/STEP)."],
-        ["….step / ….stl", "Modèle 3D pour la FAO, FreeCAD ou SolidWorks."],
+        ["….step / ….stl", "Modèle 3D pour la FAO ou tout logiciel de CAO."],
         ["…_vues.dxf", "Vues à l'échelle 1 (esquisse, découpe, FAO 2D)."],
         ["…_rapport.md", "Ce qu'il faut vérifier avant de lancer la pièce (doutes de l'IA, hypothèses, points d'attention)."],
-        ["…_import_solidworks.swb", "Facultatif : macro d'import pour le PC SolidWorks."],
+        ["…_freecad.FCMacro", "Recrée le fichier FreeCAD si besoin (voir partie 5)."],
     ], [40 * mm, 134 * mm]))
 
     L.append(P("2. Avant de commencer", "h1"))
     L.append(puces([
         "Un abonnement Claude qui inclut Claude Code (Pro ou Max). Rien d'autre à payer : les traitements comptent "
         "dans les limites d'utilisation normales de ton abonnement.",
-        "Windows 10 ou 11, une connexion internet, environ 3 Go d'espace libre sur le PC 1.",
+        "Windows 10 ou 11, une connexion internet, environ 3 Go d'espace libre.",
         "Le droit d'installer des logiciels (Windows demandera de confirmer pour FreeCAD).",
         "<b>Après le téléchargement</b> : clic droit sur le fichier ZIP › Propriétés › cocher « Débloquer » si la case "
         "existe › OK, puis clic droit › « Extraire tout… ». Ne pas lancer l'installateur depuis l'intérieur du ZIP.",
     ]))
 
-    L.append(P("3. Installation du PC 1 (PC Claude) - environ 15 minutes", "h1"))
+    L.append(P("3. Installation - environ 15 minutes, une seule fois", "h1"))
     L.append(puces([
-        "Extraire <b>CNX_Kit_PC1_Claude.zip</b> (par exemple sur le Bureau).",
-        "Double-cliquer sur <b>INSTALLER_PC1.bat</b>. Si Windows affiche « Windows a protégé votre ordinateur » : "
+        "Extraire <b>CNX_Kit_Installation.zip</b> (par exemple sur le Bureau).",
+        "Double-cliquer sur <b>INSTALLER_CNX.bat</b>. Si Windows affiche « Windows a protégé votre ordinateur » : "
         "« Informations complémentaires » › « Exécuter quand même ».",
-        "Répondre aux questions : le nom de ton atelier (pour le cartouche) et l'endroit où envoyer les dossiers "
-        "générés (voir la partie 5). Appuyer sur Entrée garde la valeur proposée.",
+        "Donner le nom de ton atelier (affiché dans le cartouche des plans) ; Entrée pour passer.",
         "Laisser l'installateur travailler : il installe Python 3.12, Claude Code, FreeCAD et Claude Desktop "
         "(si tu as répondu oui) avec winget, puis CNX et son moteur 3D (téléchargement de quelques centaines de Mo).",
         "Quand la fenêtre Claude Code s'ouvre : choisir la connexion avec ton <b>compte Claude</b> (abonnement), "
@@ -131,30 +121,10 @@ def guide(chemin: Path):
         "Si tu utilises Claude Desktop : le quitter complètement (icône près de l'horloge › Quitter) et le relancer.",
     ], numerote=True))
     L.append(P("Raccourcis créés sur le Bureau : <b>CNX - 1 Déposer les plans clients</b>, <b>CNX - 2 Dossiers de "
-               "fabrication</b>, <b>CNX - Claude Code</b>, <b>CNX - Mode automatique</b>, <b>CNX - Diagnostic</b>.", "encadre"))
+               "fabrication</b>, <b>CNX - Claude Code</b>, <b>CNX - Mode automatique</b>, <b>CNX - Diagnostic</b>. "
+               "Les dossiers sont dans C:\\CNX (entrees, sorties).", "encadre"))
 
-    L.append(P("4. Installation du PC 2 (PC SolidWorks) - 2 minutes, facultative", "h1"))
-    L.append(puces([
-        "Copier <b>CNX_Kit_PC2_SolidWorks.zip</b> sur ce PC (clé USB, e-mail, transfert de fichiers…) et l'extraire.",
-        "Double-cliquer sur <b>INSTALLER_PC2.bat</b>, choisir le même mode de transfert que sur le PC 1.",
-        "FreeCAD est proposé en option (inutile si tu gardes SolidWorks).",
-        "Raccourcis créés : <b>CNX - Pièces reçues</b> et <b>CNX - Mode d'emploi SolidWorks</b>.",
-    ], numerote=True))
-    L.append(P("Aucun logiciel de Claude n'est installé sur ce PC et rien ne s'y connecte.", "petit"))
-
-    L.append(P("5. Faire passer les dossiers du PC 1 au PC 2", "h1"))
-    L.append(tableau([
-        ["Mode", "Comment", "Pour qui"],
-        ["OneDrive (recommandé si tu l'as)", "Sur les deux PC, choisir « OneDrive » à l'installation, avec le même "
-         "compte Microsoft. Les dossiers apparaissent tout seuls sur le PC 2.", "Le plus simple, automatique."],
-        ["Manuel", "Dossiers dans C:\\CNX\\sorties (PC 1). Les copier vers C:\\CNX\\recus (PC 2) avec une clé USB ou "
-         "le transfert de fichiers de ton logiciel d'accès à distance (RustDesk, AnyDesk…).", "Aucun service en ligne."],
-        ["Autre dossier synchronisé", "Choisir « autre dossier » et indiquer le même dossier Google Drive, Dropbox "
-         "ou dossier réseau sur les deux PC.", "Si tu utilises déjà un de ces services."],
-    ], [38 * mm, 98 * mm, 38 * mm]))
-
-    L.append(PageBreak())
-    L.append(P("6. Utilisation au quotidien", "h1"))
+    L.append(P("4. Utilisation au quotidien", "h1"))
     L.append(P("A. Avec Claude Code (recommandé)", "h2"))
     L.append(puces([
         "Déposer le PDF du client dans <b>CNX - 1 Déposer les plans clients</b>.",
@@ -175,7 +145,7 @@ def guide(chemin: Path):
                "importantes sur le plan généré. L'IA signale ses doutes, mais un contrôle humain reste nécessaire, "
                "comme pour un plan repris par un dessinateur.", "encadre"))
 
-    L.append(P("7. FreeCAD à la place de SolidWorks", "h1"))
+    L.append(P("5. FreeCAD à la place de SolidWorks", "h1"))
     L.append(puces([
         "Double-cliquer sur le fichier <b>.FCStd</b> du dossier : FreeCAD s'ouvre avec la pièce 3D.",
         "Dans l'arborescence : <b>Mise_en_plan</b> = la mise en plan (vues en projection européenne, vue isométrique, "
@@ -188,27 +158,27 @@ def guide(chemin: Path):
         "…_freecad.FCMacro du dossier › Exécuter.",
     ]))
 
-    L.append(P("8. Dépannage", "h1"))
+    L.append(P("6. Dépannage", "h1"))
     L.append(tableau([
         ["Problème", "Solution"],
         ["« winget est absent »", "Installer « Programme d'installation d'application » (App Installer) depuis le "
          "Microsoft Store (la page s'ouvre toute seule), puis relancer l'installateur."],
         ["L'installateur s'arrête ou un logiciel a échoué", "Le relancer : il reprend là où il en était (rien n'est "
-         "abîmé). Le journal est dans C:\\CNX\\installation_pc1.log."],
+         "abîmé). Le journal est dans C:\\CNX\\installation_cnx.log."],
         ["CNX n'apparaît pas dans Claude Desktop", "Quitter complètement Claude Desktop (icône près de l'horloge) puis "
          "le rouvrir."],
         ["/reprendre-plan inconnu dans Claude Code", "Fermer et rouvrir Claude Code. Lancer « CNX - Diagnostic » : "
          "toutes les lignes doivent être [OK]."],
-        ["Pas de fichier .FCStd", "FreeCAD n'était pas détecté : relancer INSTALLER_PC1.bat (il le détectera), ou "
+        ["Pas de fichier .FCStd", "FreeCAD n'était pas détecté : relancer INSTALLER_CNX.bat (il le détectera), ou "
          "utiliser la macro …_freecad.FCMacro."],
         ["Claude demande de se connecter", "Ouvrir « CNX - Claude Code » et suivre la connexion avec ton compte Claude."],
-        ["Désinstaller", "DESINSTALLER_PC1.bat (tes plans et dossiers générés sont conservés)."],
+        ["Désinstaller", "DESINSTALLER_CNX.bat (tes plans et dossiers générés sont conservés)."],
     ], [52 * mm, 122 * mm]))
 
-    L.append(P("9. Gratuit et sans licence", "h1"))
+    L.append(P("7. Gratuit et sans licence", "h1"))
     L.append(P("FreeCAD (licence LGPL), Python, CadQuery/OpenCascade et CNX sont gratuits, sans compte ni licence, "
                "installables sur autant de PC que tu veux. Claude utilise ton abonnement existant. SolidWorks n'est "
-               "plus nécessaire ; ta licence reste sur le PC 2 si tu veux continuer à t'en servir.", "p"))
+               "pas nécessaire : le PC qui porte la licence SolidWorks peut rester éteint.", "p"))
     doc.build(L)
 
 
@@ -222,22 +192,15 @@ def construire(sortie: Path):
     chemin_guide = sortie / "Guide_installation_CNX.pdf"
     guide(chemin_guide)
 
-    kit1 = sortie / "CNX_Kit_PC1_Claude.zip"
-    with zipfile.ZipFile(kit1, "w", zipfile.ZIP_DEFLATED) as z:
-        base = "CNX_Kit_PC1_Claude/"
-        for f in ("INSTALLER_PC1.bat", "installer_pc1.ps1", "DESINSTALLER_PC1.bat", "desinstaller_pc1.ps1"):
-            z.write(RACINE / "kit" / "PC1_Claude" / f, base + f)
+    kit = sortie / "CNX_Kit_Installation.zip"
+    with zipfile.ZipFile(kit, "w", zipfile.ZIP_DEFLATED) as z:
+        base = "CNX_Kit_Installation/"
+        for f in ("INSTALLER_CNX.bat", "installer_cnx.ps1", "DESINSTALLER_CNX.bat", "desinstaller_cnx.ps1"):
+            z.write(RACINE / "kit" / "windows" / f, base + f)
         z.write(chemin_guide, base + chemin_guide.name)
         for f in fichiers_source():
             z.write(RACINE / f, base + "cnx-source/" + f)
-
-    kit2 = sortie / "CNX_Kit_PC2_SolidWorks.zip"
-    with zipfile.ZipFile(kit2, "w", zipfile.ZIP_DEFLATED) as z:
-        base = "CNX_Kit_PC2_SolidWorks/"
-        for f in ("INSTALLER_PC2.bat", "installer_pc2.ps1", "Mode_emploi_SolidWorks.txt"):
-            z.write(RACINE / "kit" / "PC2_SolidWorks" / f, base + f)
-        z.write(chemin_guide, base + chemin_guide.name)
-    return kit1, kit2, chemin_guide
+    return kit, chemin_guide
 
 
 if __name__ == "__main__":

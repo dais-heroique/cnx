@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 <#
-  CNX - désinstallation du PC 1. Retire CNX de Claude Code / Claude Desktop, les raccourcis et le programme.
+  CNX - désinstallation. Retire CNX de Claude Code / Claude Desktop, les raccourcis et le programme.
   Les dossiers entrees / sorties (tes plans et dossiers générés) sont CONSERVÉS.
   Les logiciels (Python, Claude, FreeCAD) ne sont pas désinstallés.
 #>

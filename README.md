@@ -13,21 +13,21 @@ de fabrication** :
 | `…_vues.dxf` | Vues à l'échelle 1 (calques CONTOUR / CACHE / AXE) |
 | `…_rapport.md` | Ce que l'humain doit vérifier (doutes de l'IA, hypothèses), points d'attention traitements / matière |
 | `…_freecad.FCMacro` | Macro qui recrée le `.FCStd` (si FreeCAD a été installé après coup) |
-| `…_import_solidworks.swb` | Facultatif : macro d'import pour un PC SolidWorks |
 
 **Aucune clé API, aucune licence, rien à payer en plus** : Claude utilise ton abonnement (les traitements
 comptent dans ses limites d'utilisation normales) ; FreeCAD, Python et CNX sont gratuits.
 
-## Installation : le kit deux PC
-| | PC 1 « PC Claude » | PC 2 « PC SolidWorks » (facultatif) |
-|---|---|---|
-| Rôle | fait tout : Claude lit le plan, CNX génère le dossier | reçoit seulement les dossiers, **rien n'y est connecté à Claude** |
-| Kit | `CNX_Kit_PC1_Claude.zip` → `INSTALLER_PC1.bat` | `CNX_Kit_PC2_SolidWorks.zip` → `INSTALLER_PC2.bat` |
-| Installe | Python 3.12, Claude Code, Claude Desktop (option), **FreeCAD**, CNX, raccourcis Bureau, pièce d'essai | dossier de réception, mode d'emploi, FreeCAD en option |
+## Installation : un seul PC, un double-clic
+Tout tourne sur le PC où Claude est installé ; **SolidWorks n'est pas nécessaire** (FreeCAD le remplace),
+le PC qui porte la licence SolidWorks peut rester éteint.
 
-Les kits et le guide PDF se fabriquent avec `python kit/construire_kit.py` (sortie dans `kit/dist/`).
-Tout le détail (questions posées, transfert des fichiers par OneDrive ou à la main, dépannage) est dans
-`Guide_installation_CNX.pdf`, inclus dans chaque kit.
+Extraire `CNX_Kit_Installation.zip`, double-cliquer sur `INSTALLER_CNX.bat`. Il installe (winget) Python 3.12,
+Claude Code, FreeCAD et, si tu veux, Claude Desktop ; puis CNX, sa déclaration dans Claude Code et Claude
+Desktop, les raccourcis du Bureau, la connexion à ton compte Claude et une pièce d'essai.
+
+Le kit et le guide PDF se fabriquent avec `python kit/construire_kit.py` (sortie dans `kit/dist/`).
+Tout le détail (étapes, utilisation, FreeCAD, dépannage) est dans
+`Guide_installation_CNX.pdf`, inclus dans le kit.
 
 Installation manuelle (développeur) : `python scripts/installer.py` (ou `installer_windows.bat` / `installer.sh`).
 À tout moment : raccourci **CNX - Diagnostic** (ou `python -m cnx.cli diagnostic`).
@@ -52,8 +52,7 @@ Nouvelle conversation : « Reprends le plan `C:\CNX\entrees\plan_client.pdf` » 
 Lancer le raccourci **CNX - Mode automatique** et laisser la fenêtre ouverte. Chaque PDF déposé dans
 `C:\CNX\entrees` est traité par Claude Code en arrière-plan (environ 1 minute par plan simple). Le dossier
 de fabrication arrive dans `C:\CNX\sorties`, le PDF client est rangé dans `entrees\traites` (ou
-`entrees\erreurs` en cas d'échec). Un dossier synchronisé (OneDrive, Google Drive, Syncthing…) permet
-de récupérer les résultats sur le PC SolidWorks.
+`entrees\erreurs` en cas d'échec).
 
 Un seul plan en ligne de commande : `.venv\Scripts\python -m cnx.cli auto C:\CNX\entrees\plan.pdf`.
 
@@ -63,15 +62,8 @@ européenne, iso, cartouche FreeCAD rempli) à compléter avec l'atelier TechDra
 `Infos` contient client, références, matière, traitements et points à vérifier. Testé avec FreeCAD
 (génération sans interface + ouverture et export de la mise en plan).
 
-## Le PC SolidWorks (facultatif, sans Claude dessus)
-1. récupérer le dossier généré (OneDrive, dossier synchronisé ou copie) ;
-2. SolidWorks : *Outils → Macro → Exécuter…* → `…_import_solidworks.swb` (dans le même dossier que le `.step`) ;
-3. la macro importe le STEP, remplit les propriétés personnalisées (Designation, Client, RefClient, Matiere,
-   Traitement, ToleranceGenerale…), affecte la matière si elle existe dans la bibliothèque, enregistre le
-   `.SLDPRT` et crée une mise en plan 3 vues avec ton gabarit par défaut.
-
-> La macro n'a pas pu être testée (pas de SolidWorks dans l'environnement de développement) : la valider
-> sur une première pièce. Le plan PDF généré par CNX est autonome et ne dépend pas de SolidWorks.
+Option : si un jour tu veux aussi importer les pièces dans SolidWorks, `CNX_SOLIDWORKS=1` ajoute une macro
+d'import `.swb` dans chaque dossier (non testée faute de SolidWorks).
 
 ## Fiabilité : ce qu'il faut savoir
 - Testé de bout en bout avec Claude Code sur un plan client fictif (style anglais, cotes depuis le bord
