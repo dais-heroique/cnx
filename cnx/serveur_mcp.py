@@ -140,7 +140,8 @@ def valider_specification(spec_json: str) -> str:
 @mcp.tool()
 def generer_dossier_fabrication(spec_json: str, dossier_sortie: str = "", avec_3d: bool = True, apercu_dpi: int = 100) -> list:
     """Génère le dossier de fabrication : plan PDF (vues, cotes, cartouche, traitements, tableaux),
-    STEP + STL (si CadQuery installé), DXF des vues, macro SolidWorks d'import, spec JSON et rapport.
+    STEP + STL, fichier FreeCAD .FCStd (pièce + mise en plan, si FreeCAD est installé) et sa macro,
+    DXF des vues, macro SolidWorks facultative, spec JSON et rapport.
     Renvoie le résumé + un aperçu PNG du plan généré à comparer au plan client."""
     spec, erreurs = valider_spec(spec_json)
     if spec is None:

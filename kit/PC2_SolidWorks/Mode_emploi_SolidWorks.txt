@@ -1,0 +1,34 @@
+﻿CNX - MODE D'EMPLOI SUR LE PC SOLIDWORKS
+========================================
+
+Ce PC ne parle jamais à Claude. Il reçoit seulement les dossiers de fabrication
+créés sur le PC 1 (dossier « CNX - Pièces reçues » sur le Bureau).
+
+Contenu d'un dossier de pièce (exemple 4471-02_indD) :
+  4471-02_indD_plan.pdf               plan de fabrication coté, prêt à imprimer pour l'atelier
+  4471-02_indD.step                   modèle 3D (s'ouvre dans SolidWorks, FreeCAD, toute FAO)
+  4471-02_indD.FCStd                  pièce + mise en plan dans FreeCAD (gratuit)
+  4471-02_indD_vues.dxf               vues à l'échelle 1 (esquisse, découpe, FAO 2D)
+  4471-02_indD_import_solidworks.swb  macro d'import SolidWorks
+  4471-02_indD_rapport.md             ce qu'il faut vérifier avant de lancer la pièce
+  plan_client_....pdf                 le plan d'origine du client
+
+1) IMPORTER LA PIÈCE DANS SOLIDWORKS (avec la macro)
+   - Ouvrir SolidWorks.
+   - Menu Outils > Macro > Exécuter...
+   - Type de fichier : « SOLIDWORKS Basic Macros (*.swb) » (ou « Tous les fichiers »).
+   - Choisir le fichier ..._import_solidworks.swb du dossier de la pièce.
+   - La macro importe le .step, remplit les propriétés du cartouche (Designation, Client,
+     RefClient, Matiere, Traitement, ToleranceGenerale...), affecte la matière si elle existe
+     dans la bibliothèque, enregistre le .SLDPRT et crée une mise en plan 3 vues avec ton gabarit.
+   - Si la macro est refusée ou échoue : Fichier > Ouvrir > choisir le .step (même résultat 3D,
+     sans les propriétés).
+
+2) SANS SOLIDWORKS
+   - Le plan PDF suffit pour l'atelier.
+   - FreeCAD (gratuit) ouvre directement le .FCStd : pièce 3D + mise en plan modifiable.
+
+3) À SAVOIR
+   - Toujours lire le fichier _rapport.md (points à vérifier) avant de lancer la fabrication.
+   - La macro SolidWorks n'a pas pu être testée sans SolidWorks : la valider sur une première
+     pièce. Le plan PDF et le .step ne dépendent pas de SolidWorks.

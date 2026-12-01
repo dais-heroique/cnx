@@ -1,2 +1,4 @@
-*.bat text eol=crlf
+*.bat binary
+*.ps1 binary
+kit/**/*.txt binary
 *.sh text eol=lf

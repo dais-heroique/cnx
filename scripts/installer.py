@@ -53,7 +53,9 @@ def config_desktop() -> Path | None:
 def trouver_claude() -> str | None:
     exe = shutil.which("claude")
     if not exe and WINDOWS:
-        for cand in (Path.home() / ".local" / "bin" / "claude.exe", Path(os.environ.get("APPDATA", "")) / "npm" / "claude.cmd"):
+        for cand in (Path.home() / ".local" / "bin" / "claude.exe",
+                     Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Links" / "claude.exe",
+                     Path(os.environ.get("APPDATA", "")) / "npm" / "claude.cmd"):
             if cand.exists():
                 return str(cand)
     return exe
@@ -70,7 +72,11 @@ def main():
     ap = argparse.ArgumentParser(description="Installation de CNX (serveur MCP pour Claude Desktop / Claude Code)")
     ap.add_argument("--dossier", default=str(defaut), help=f"dossier de travail (défaut {defaut})")
     ap.add_argument("--societe", default="", help="nom de l'atelier affiché dans le cartouche")
+    ap.add_argument("--entrees", default="", help="dossier des plans clients (défaut <dossier>/entrees)")
+    ap.add_argument("--sorties", default="", help="dossier des dossiers générés (défaut <dossier>/sorties ; peut être dans OneDrive)")
+    ap.add_argument("--freecad", default="", help="chemin de FreeCADCmd (détecté automatiquement sinon)")
     ap.add_argument("--sans-3d", action="store_true", help="ne pas installer CadQuery (pas de STEP ni de vue 3D)")
+    ap.add_argument("--sans-test", action="store_true", help="ne pas générer la pièce d'essai")
     args = ap.parse_args()
 
     if sys.version_info < (3, 10):
@@ -91,13 +97,22 @@ def main():
 
     etape("Dossiers de travail")
     base = Path(args.dossier)
-    entrees, sorties = base / "entrees", base / "sorties"
+    entrees = Path(args.entrees) if args.entrees else base / "entrees"
+    sorties = Path(args.sorties) if args.sorties else base / "sorties"
     for d in (entrees, sorties):
         d.mkdir(parents=True, exist_ok=True)
         print(f"    {d}")
     env = {"CNX_ENTREES": str(entrees), "CNX_SORTIES": str(sorties), "PYTHONIOENCODING": "utf-8"}
     if args.societe:
         env["CNX_SOCIETE"] = args.societe
+    sys.path.insert(0, str(RACINE))
+    from cnx.freecad import trouver_freecadcmd  # noqa: E402
+    fc = args.freecad or (os.environ.get("CNX_FREECAD") or trouver_freecadcmd() or "")
+    if fc and Path(fc).exists():
+        env["CNX_FREECAD"] = str(fc)
+        print(f"    FreeCAD : {fc}")
+    else:
+        print("    FreeCAD non trouvé : les fichiers .FCStd ne seront pas créés automatiquement (macro fournie).")
 
     etape("Claude Desktop")
     cfg = config_desktop()
@@ -143,16 +158,17 @@ def main():
     etape("Lanceur du mode automatique (dossier surveillé)")
     if WINDOWS:
         lanceur = RACINE / "cnx_surveiller.bat"
-        lignes = ["@echo off", "chcp 65001 >nul", f'cd /d "{RACINE}"']
-        if args.societe:
-            lignes.append(f'set "CNX_SOCIETE={args.societe}"')
-        lignes += [f'"{py}" -m cnx.cli surveiller "{entrees}" -o "{sorties}"', "pause"]
+        lignes = ["@echo off", "chcp 65001 >nul", "title CNX - mode automatique", f'cd /d "{RACINE}"']
+        for k, v in env.items():
+            lignes.append(f'set "{k}={v}"')
+        lignes += ["echo Mode automatique CNX : deposer les plans PDF dans le dossier d'entree. Fermer cette fenetre pour arreter.",
+                   f'"{py}" -m cnx.cli surveiller "{entrees}" -o "{sorties}"', "pause"]
         lanceur.write_text("\r\n".join(lignes) + "\r\n", encoding="utf-8")
     else:
         lanceur = RACINE / "cnx_surveiller.sh"
         lignes = ["#!/bin/sh", f'cd "{RACINE}"']
-        if args.societe:
-            lignes.append(f'export CNX_SOCIETE="{args.societe}"')
+        for k, v in env.items():
+            lignes.append(f'export {k}="{v}"')
         lignes.append(f'exec "{py}" -m cnx.cli surveiller "{entrees}" -o "{sorties}"')
         lanceur.write_text("\n".join(lignes) + "\n", encoding="utf-8")
         lanceur.chmod(0o755)
@@ -160,6 +176,18 @@ def main():
 
     etape("Vérification")
     lancer([py, "-m", "cnx.cli", "diagnostic"], env=dict(os.environ, **env))
+    if not args.sans_test:
+        etape("Pièce d'essai (exemple fourni)")
+        essai = sorties / "_ESSAI_CNX"
+        r = lancer([py, "-m", "cnx.cli", "generer", RACINE / "exemples" / "plaque_support.json", "-o", essai],
+                   env=dict(os.environ, **env), capture_output=True, text=True, encoding="utf-8", errors="replace")
+        produits = sorted(p.name for p in essai.glob("*")) if essai.exists() else []
+        if r.returncode == 0 and any(n.endswith("_plan.pdf") for n in produits):
+            print("    [OK] Dossier d'essai généré : " + str(essai))
+            for n in produits:
+                print("         - " + n)
+        else:
+            print("    [!] Échec de la pièce d'essai :\n" + (r.stderr or r.stdout)[-1500:])
     print(f"""
 Installation terminée.
   - Déposer les plans clients (PDF) dans : {entrees}

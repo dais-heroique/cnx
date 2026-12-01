@@ -1,5 +1,5 @@
 ---
-description: Reprendre un plan client PDF et générer le dossier de fabrication (plan, STEP, DXF, macro SolidWorks)
+description: Reprendre un plan client PDF et générer le dossier de fabrication (plan PDF, STEP, fichier FreeCAD, DXF)
 argument-hint: <chemin du PDF client> [consignes]
 allowed-tools: mcp__cnx__*
 ---

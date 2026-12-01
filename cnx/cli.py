@@ -34,7 +34,9 @@ def trouver_claude() -> str | None:
     """Chemin de l'exécutable Claude Code (variable CNX_CLAUDE prioritaire)."""
     exe = os.environ.get("CNX_CLAUDE") or shutil.which("claude")
     if not exe and os.name == "nt":
-        for cand in (Path.home() / ".local" / "bin" / "claude.exe", Path(os.environ.get("APPDATA", "")) / "npm" / "claude.cmd"):
+        for cand in (Path.home() / ".local" / "bin" / "claude.exe",
+                     Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Links" / "claude.exe",
+                     Path(os.environ.get("APPDATA", "")) / "npm" / "claude.cmd"):
             if cand.exists():
                 exe = str(cand)
                 break
@@ -43,8 +45,9 @@ def trouver_claude() -> str | None:
 
 def config_mcp(entrees: Path, sorties: Path) -> dict:
     env = {"CNX_ENTREES": str(entrees), "CNX_SORTIES": str(sorties), "PYTHONPATH": str(RACINE), "PYTHONIOENCODING": "utf-8"}
-    if os.environ.get("CNX_SOCIETE"):
-        env["CNX_SOCIETE"] = os.environ["CNX_SOCIETE"]
+    for k in ("CNX_SOCIETE", "CNX_FREECAD", "CNX_SOLIDWORKS"):
+        if os.environ.get(k):
+            env[k] = os.environ[k]
     return {"mcpServers": {"cnx": {"command": sys.executable, "args": ["-m", "cnx.serveur_mcp"], "env": env}}}
 
 
@@ -161,6 +164,9 @@ def diagnostic() -> list[tuple[str, bool, str]]:
             res.append((f"Module {mod}", True, role))
         except Exception as e:  # noqa: BLE001
             res.append((f"Module {mod}", False, f"{role} — {type(e).__name__}"))
+    from .freecad import trouver_freecadcmd
+    fc = trouver_freecadcmd()
+    res.append(("FreeCAD (CAO gratuite)", bool(fc), fc or "non trouvé : pas de fichier .FCStd automatique (macro fournie)"))
     exe = trouver_claude()
     res.append(("Claude Code (terminal)", bool(exe), exe or "non trouvé : nécessaire pour cnx auto / surveiller"))
     if exe:

@@ -151,7 +151,32 @@ def generer_dossier(spec: SpecPiece, dossier: str, avec_3d: bool = True, macro_s
     fichiers.insert(0, base + "_plan.pdf")
     if exporter_dxf(dessin, os.path.join(dossier, base + "_vues.dxf"), spec.cartouche.designation):
         fichiers.append(base + "_vues.dxf")
-    if macro_solidworks and solide is not None:
+    freecad_info = None
+    if solide is not None:
+        # --- FreeCAD (gratuit) : macro + fichier .FCStd si FreeCAD est installé
+        from . import freecad as fc
+        try:
+            bb = solide.BoundingBox()
+            bbox = (bb.xmin, bb.ymin, bb.zmin, bb.xmax, bb.ymax, bb.zmax)
+        except Exception:
+            bbox = None
+        macro = fc.generer_macro(spec, os.path.abspath(dossier), base, infos["format"], infos["facteur_echelle"],
+                                 infos["echelle"], dessin.masse_kg, bbox)
+        chemin_macro = os.path.join(dossier, base + "_freecad.FCMacro")
+        with open(chemin_macro, "w", encoding="utf-8") as f:
+            f.write(macro)
+        fichiers.append(base + "_freecad.FCMacro")
+        if os.environ.get("CNX_FREECAD_AUTO", "1") != "0" and fc.trouver_freecadcmd():
+            ok, msg = fc.creer_fcstd(os.path.abspath(chemin_macro), os.path.abspath(os.path.join(dossier, base + ".FCStd")))
+            if ok:
+                fichiers.append(base + ".FCStd")
+                freecad_info = "fichier FreeCAD créé"
+            else:
+                dessin.avertissements.append(msg)
+                freecad_info = "échec : " + msg
+        else:
+            freecad_info = "FreeCAD non trouvé : lancer la macro .FCMacro dans FreeCAD"
+    if macro_solidworks and solide is not None and os.environ.get("CNX_SOLIDWORKS", "1") != "0":
         with open(os.path.join(dossier, base + "_import_solidworks.swb"), "w", encoding="cp1252", errors="replace") as f:
             f.write(generer_macro(spec, base).replace("\n", "\r\n"))
         fichiers.append(base + "_import_solidworks.swb")
@@ -170,6 +195,7 @@ def generer_dossier(spec: SpecPiece, dossier: str, avec_3d: bool = True, macro_s
         "format": infos["format"], "echelle": infos["echelle"],
         "masse_kg": round(dessin.masse_kg, 4) if dessin.masse_kg else None,
         "modele_3d": solide is not None,
+        "freecad": freecad_info,
         "avertissements": dessin.avertissements,
         "controles": infos["controles"],
         "points_a_verifier": spec.points_a_verifier,

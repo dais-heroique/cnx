@@ -99,3 +99,15 @@ def test_moteur_claude_code_simule(tmp_path, monkeypatch):
     assert "-p" in args and "mcp__cnx__*" in args and "--strict-mcp-config" in args
     assert res["points_a_verifier"] == ["cote X"]
     assert (Path(res["dossier"]) / "plan_client_plan.pdf").exists()
+
+
+def test_macro_freecad_valide(tmp_path):
+    """La macro FreeCAD générée est du Python valide ; si FreeCAD est installé, le .FCStd est produit."""
+    from cnx import freecad
+    spec, _ = valider_spec(EXEMPLES[0].read_text(encoding="utf-8"))
+    code = freecad.generer_macro(spec, str(tmp_path), "PIECE", "A3", 1.0, "1:1", 0.5, (0, 0, 0, 100, 60, 20))
+    compile(code, "macro.FCMacro", "exec")
+    assert '"step": "PIECE.step"' in code
+    if freecad.trouver_freecadcmd():
+        res = generer_dossier(spec, str(tmp_path / "dossier"))
+        assert any(f.endswith(".FCStd") for f in res["fichiers"]), res["avertissements"]
