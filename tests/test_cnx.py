@@ -18,6 +18,18 @@ from cnx.spec import SpecPiece  # noqa: E402
 EXEMPLES = sorted((RACINE / "exemples").glob("*.json"))
 
 
+def _pdf_test(chemin, lignes=("PART No. 4471-02", "CLIENT : ACME ROBOTICS INC.", "Contact : j.martin@acme-robotics.com",
+                              "Tel. 01 23 45 67 89", "MATERIAL: AL 6082-T6", "100 x 60 x 12")):
+    from reportlab.pdfgen import canvas
+    c = canvas.Canvas(str(chemin))
+    c.setAuthor("Jean Martin - ACME Robotics")
+    for i, t in enumerate(lignes):
+        c.drawString(72, 750 - 22 * i, t)
+    c.showPage()
+    c.save()
+    return Path(chemin)
+
+
 @pytest.mark.parametrize("nominal,code,attendu", [
     (10, "H7", (0.015, 0)), (20, "g6", (-0.007, -0.020)), (15, "K7", (0.006, -0.012)), (15, "N7", (-0.005, -0.023)),
     (25, "f7", (-0.020, -0.041)), (30, "k6", (0.015, 0.002)), (60, "r6", (0.060, 0.041)), (8, "P9", (-0.015, -0.051)),
@@ -92,8 +104,7 @@ def test_moteur_claude_code_simule(tmp_path, monkeypatch):
         encoding="utf-8")
     faux.chmod(0o755)
     monkeypatch.setenv("CNX_CLAUDE", str(faux))
-    pdf = tmp_path / "plan.pdf"
-    pdf.write_bytes(b"%PDF-1.4 test")
+    pdf = _pdf_test(tmp_path / "plan.pdf")
     res = cli._auto(pdf, tmp_path / "sorties")
     args = json.loads(trace.read_text())
     assert "-p" in args and "mcp__cnx__*" in args and "--strict-mcp-config" in args
@@ -137,8 +148,7 @@ def _faux_claude(tmp_path):
 def test_moteur_claude_etapes(tmp_path, monkeypatch):
     from cnx.moteur_claude import traiter_plan
     monkeypatch.setenv("CNX_CLAUDE", str(_faux_claude(tmp_path)))
-    pdf = tmp_path / "plan.pdf"
-    pdf.write_bytes(b"%PDF-1.4 test")
+    pdf = _pdf_test(tmp_path / "plan.pdf")
     etapes = []
     res = traiter_plan(pdf, tmp_path / "sorties", rappel=etapes.append)
     assert "Lecture du plan client" in etapes and any("Génération" in e for e in etapes)
@@ -153,7 +163,8 @@ def test_interface_depot_et_resultat(tmp_path, monkeypatch):
     app = creer_app(tmp_path / "entrees", tmp_path / "sorties")
     c = TestClient(app)
     assert "Glisse ici" in c.get("/").text
-    r = c.post("/api/deposer", files=[("fichiers", ("mon plan.pdf", b"%PDF-1.4 x", "application/pdf"))], data={"consignes": ""})
+    contenu = _pdf_test(tmp_path / "x.pdf").read_bytes()
+    r = c.post("/api/deposer", files=[("fichiers", ("mon plan.pdf", contenu, "application/pdf"))], data={"consignes": ""})
     assert r.status_code == 200
     for _ in range(100):
         t = c.get("/api/travaux").json()[0]
@@ -168,3 +179,71 @@ def test_interface_depot_et_resultat(tmp_path, monkeypatch):
     assert c.get("/api/fichier", params={"dossier": "..", "nom": "x"}).status_code == 404
     assert c.post("/api/deposer", files=[("fichiers", ("x.pdf", b"pas un pdf", "application/pdf"))]).status_code == 400
     assert TestClient(app, base_url="http://evil.example").get("/api/etat").status_code == 403
+
+
+
+def test_masquage_pdf(tmp_path):
+    import pymupdf
+    from cnx.masquage import masquer_pdf, reinjecter
+    src = _pdf_test(tmp_path / "ACME_confidentiel.pdf")
+    res = masquer_pdf(src, tmp_path / "copie", noms=["Acme Robotics"])
+    doc = pymupdf.open(res.chemin)
+    texte = doc[0].get_text().lower()
+    for interdit in ("acme", "martin", "01 23 45 67 89", "@"):
+        assert interdit not in texte, interdit
+    assert "acme" not in str(doc.metadata).lower()
+    assert "4471-02" in texte and "6082" in texte  # le reste du plan est intact
+    codes_client = [j for j, v in res.jetons.items() if "ACME" in v.upper() and j.lower() in texte]
+    assert codes_client, "le code du client doit apparaître à la place du nom"
+    assert "ACME" in reinjecter(f"Client : {codes_client[0]}", res.jetons).upper()
+    assert not res.avertissements
+
+
+def test_claude_ne_voit_pas_le_client(tmp_path, monkeypatch):
+    """Parcours complet avec un faux Claude : il ne reçoit qu'une copie masquée, sans outils intégrés,
+    recopie le code du client ; CNX remet le vrai nom dans les fichiers à la fin."""
+    import pymupdf
+    from cnx.moteur_claude import traiter_plan
+    faux = tmp_path / "claude"
+    trace = tmp_path / "trace.json"
+    faux.write_text(
+        "#!" + sys.executable + "\n"
+        f"import sys, json, re, pathlib; sys.path.insert(0, {str(RACINE)!r})\n"
+        "import pymupdf\n"
+        "from cnx.pipeline import generer_dossier, valider_spec\n"
+        "args = sys.argv[1:]\n"
+        "cfg = json.load(open(args[args.index('--mcp-config') + 1]))\n"
+        "env = cfg['mcpServers']['cnx']['env']\n"
+        "entrees = pathlib.Path(env['CNX_ENTREES'])\n"
+        "pdfs = sorted(p.name for p in entrees.glob('*.pdf'))\n"
+        "texte = pymupdf.open(str(entrees / 'plan.pdf'))[0].get_text()\n"
+        "jeton = re.search(r'(?:CLIENT|SOCIETE)-[0-9A-F]{4}-\\d+', texte).group(0)\n"
+        f"pathlib.Path({str(trace)!r}).write_text(json.dumps({{'args': args, 'pdfs': pdfs, 'texte': texte, 'prompt': args[-1]}}))\n"
+        f"spec = json.load(open({str(EXEMPLES[0])!r}, encoding='utf-8'))\n"
+        "spec['cartouche']['client'] = jeton\n"
+        "s, e = valider_spec(spec)\n"
+        "d = pathlib.Path(env['CNX_SORTIES']) / s.reference_fichier()\n"
+        "generer_dossier(s, str(d), avec_3d=False)\n"
+        "print(json.dumps({'type': 'result', 'is_error': False, 'result': 'Client ' + jeton + '\\nDOSSIER: ' + str(d)}))\n",
+        encoding="utf-8")
+    faux.chmod(0o755)
+    monkeypatch.setenv("CNX_CLAUDE", str(faux))
+    monkeypatch.setenv("CNX_MASQUAGE_DIR", str(tmp_path / "masquage"))
+    monkeypatch.setenv("CNX_NOMS_MASQUES", str(tmp_path / "noms.txt"))
+    pdf = _pdf_test(tmp_path / "ACME_4471-02.pdf")
+    res = traiter_plan(pdf, tmp_path / "sorties", consignes="Plan du client ACME Robotics", noms_masques=["ACME Robotics"])
+    t = json.loads(trace.read_text())
+    vu = (t["texte"] + t["prompt"] + " ".join(t["args"]) + " ".join(t["pdfs"])).lower()
+    assert "acme" not in vu and "martin" not in vu, "Claude a vu le nom du client"
+    assert t["pdfs"] == ["plan.pdf"]
+    i = t["args"].index("--tools")
+    assert t["args"][i + 1] == ""  # aucun outil intégré (fichiers, commandes, internet)
+    assert not res["fuite"]
+    dossier = Path(res["dossier"])
+    spec = json.loads(next(dossier.glob("*_spec.json")).read_text(encoding="utf-8"))
+    assert "ACME" in spec["cartouche"]["client"].upper()  # vrai nom remis sur le PC
+    plan = pymupdf.open(str(next(dossier.glob("*_plan.pdf"))))[0].get_text().upper()
+    assert "ACME" in plan
+    assert "ACME" in res["compte_rendu"].upper()
+    envoye = pymupdf.open(str(dossier / "plan_envoye_a_claude.pdf"))[0].get_text().lower()
+    assert "acme" not in envoye

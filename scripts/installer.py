@@ -102,9 +102,15 @@ def main():
     for d in (entrees, sorties):
         d.mkdir(parents=True, exist_ok=True)
         print(f"    {d}")
-    env = {"CNX_ENTREES": str(entrees), "CNX_SORTIES": str(sorties), "PYTHONIOENCODING": "utf-8"}
+    env = {"CNX_ENTREES": str(entrees), "CNX_SORTIES": str(sorties), "PYTHONIOENCODING": "utf-8",
+           "CNX_MASQUAGE": "1", "CNX_NOMS_MASQUES": str(base / "noms_a_masquer.txt"),
+           "CNX_MASQUAGE_DIR": str(base / ".masquage")}
     if args.societe:
         env["CNX_SOCIETE"] = args.societe
+    noms_f = base / "noms_a_masquer.txt"
+    if not noms_f.exists():
+        noms_f.write_text("# Noms toujours masqués avant envoi à Claude (un par ligne) : clients, contacts...\n", encoding="utf-8")
+    print(f"    Noms à masquer : {noms_f}")
     sys.path.insert(0, str(RACINE))
     from cnx.freecad import trouver_freecadcmd  # noqa: E402
     fc = args.freecad or (os.environ.get("CNX_FREECAD") or trouver_freecadcmd() or "")

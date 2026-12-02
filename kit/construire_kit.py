@@ -147,6 +147,22 @@ def guide(chemin: Path):
                "importantes sur le plan généré. L'IA signale ses doutes, mais un contrôle humain reste nécessaire, "
                "comme pour un plan repris par un dessinateur.", "encadre"))
 
+    L.append(P("Confidentialité : Claude ne voit pas le nom du client", "h2"))
+    L.append(puces([
+        "Avant l'envoi, CNX fabrique <b>sur ton PC</b> une copie du plan où le nom du client, les raisons sociales "
+        "(SAS, SARL, Inc.…), les e-mails, téléphones, sites web, logos et informations cachées du fichier sont remplacés "
+        "par des codes (ex. CLIENT-7F3A-1). Claude ne reçoit que cette copie.",
+        "Indique le nom du client dans le champ « Nom du client » de l'interface, ou mets tous tes clients une fois pour "
+        "toutes dans « Noms toujours masqués » (fichier C:\\CNX\\noms_a_masquer.txt).",
+        "À la fin, CNX remet les vrais noms dans le plan, le fichier FreeCAD et le rapport, sur ton PC, sans repasser par "
+        "Claude. Le bouton « Voir ce que Claude a reçu » montre exactement la copie envoyée.",
+        "Pendant le traitement, Claude n'a aucun accès à tes fichiers, à internet ni aux commandes : seulement aux outils "
+        "CNX. Un contrôle vérifie aussi qu'aucun nom masqué ne passe dans l'échange.",
+        "Un PDF scanné (image sans texte) est bloqué par défaut, car le nom ne peut pas y être repéré automatiquement.",
+        "Pour une protection complète, passe par l'interface : en direct dans Claude Code, si tu autorises Claude à "
+        "ouvrir le fichier lui-même, il verrait l'original.",
+    ]))
+
     L.append(P("5. FreeCAD à la place de SolidWorks", "h1"))
     L.append(puces([
         "Double-cliquer sur le fichier <b>.FCStd</b> du dossier : FreeCAD s'ouvre avec la pièce 3D.",

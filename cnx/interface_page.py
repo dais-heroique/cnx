@@ -48,13 +48,17 @@ button:hover{border-color:var(--accent)}
 .boite ul{margin:4px 0 0;padding-left:18px}
 pre.cr{white-space:pre-wrap;font-size:13px;background:var(--soft);border-radius:8px;padding:10px;max-height:320px;overflow:auto;margin:8px 0 0}
 .vide{color:var(--muted);font-size:14px;padding:6px 2px}
+.confid{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px;display:grid;gap:6px}
+.confid input[type=text]{font:inherit;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+.case{color:var(--muted);font-size:13.5px;display:flex;gap:8px;align-items:flex-start}
+.masq{margin-top:8px;font-size:13px;color:var(--muted)}
 .aide{color:var(--muted);font-size:13px;margin-top:8px}
 </style>
 </head>
 <body>
 <header>
   <div class="logo"><b>CNX</b><span>Dépose tes plans clients, Claude fait le reste</span></div>
-  <div class="chips"><span id="c-claude" class="chip">Claude…</span><span id="c-fc" class="chip">FreeCAD…</span></div>
+  <div class="chips"><span id="c-masq" class="chip">Masquage…</span><span id="c-claude" class="chip">Claude…</span><span id="c-fc" class="chip">FreeCAD…</span></div>
 </header>
 <main>
   <div id="drop" class="drop" tabindex="0" role="button" aria-label="Déposer des plans PDF">
@@ -65,12 +69,22 @@ pre.cr{white-space:pre-wrap;font-size:13px;background:var(--soft);border-radius:
     </div>
     <input id="fichiers" type="file" accept="application/pdf,.pdf" multiple hidden>
   </div>
+  <div class="confid">
+    <label for="nom-client"><b>Nom du client de ces plans</b> - masqué avant l'envoi à Claude, remis dans les fichiers sur ton PC</label>
+    <input id="nom-client" type="text" placeholder="Ex. : ACME Robotics   (plusieurs noms : séparer par ;)" autocomplete="off">
+    <label class="case"><input id="scan" type="checkbox"> Autoriser les PDF scannés (le nom du client ne peut pas y être masqué automatiquement)</label>
+  </div>
+  <details class="consignes"><summary>Noms toujours masqués (tous tes clients, fournisseurs, contacts…)</summary>
+    <textarea id="noms" rows="4" placeholder="Un nom par ligne"></textarea>
+    <div class="actions"><button id="b-noms">Enregistrer la liste</button><span id="noms-etat" class="sous"></span></div>
+  </details>
   <details class="consignes"><summary>Consignes pour Claude (facultatif, s'appliquent aux prochains dépôts)</summary>
     <textarea id="consignes" rows="2" placeholder="Ex. : origine des cotes au centre de l'alésage ; garder l'orientation du client ; matière toujours en 7075 si non précisée…"></textarea>
   </details>
   <div id="msg"></div>
-  <div class="aide">Chaque plan est lu par Claude (ton abonnement, aucune clé API), puis CNX crée le plan de fabrication,
-    le modèle 3D et le fichier FreeCAD. Compter 1 à 3 minutes par plan ; les plans passent l'un après l'autre.</div>
+  <div class="aide">Avant l'envoi, CNX remplace sur ton PC le nom du client, les raisons sociales, e-mails, téléphones,
+    sites web, logos et métadonnées par des codes : Claude ne lit que cette copie masquée (bouton « Voir ce que Claude a
+    reçu »). Les vrais noms sont remis dans les fichiers à la fin, sur ton PC. Compter 1 à 3 minutes par plan.</div>
 
   <h2>En cours</h2>
   <div id="travaux"><div class="vide">Aucun plan en cours.</div></div>
@@ -101,6 +115,7 @@ function boutons(dossier, fichiers) {
   if (fc) h += `<button data-ouvrir="${esc(fc)}" data-d="${esc(dossier)}">Ouvrir dans FreeCAD</button>`;
   h += `<button data-ouvrir="" data-d="${esc(dossier)}">Ouvrir le dossier</button>`;
   if (trouve(fichiers, "compte_rendu_claude.md")) h += `<button data-voir="compte_rendu_claude.md" data-d="${esc(dossier)}">Compte rendu de Claude</button>`;
+  if (trouve(fichiers, "plan_envoye_a_claude.pdf")) h += `<button data-voir="plan_envoye_a_claude.pdf" data-d="${esc(dossier)}">Voir ce que Claude a reçu</button>`;
   return `<div class="actions">${h}</div>`;
 }
 function points(liste) {
@@ -119,6 +134,10 @@ function carteTravail(t) {
   if (t.journal && t.journal.length && t.etat !== "attente")
     corps += `<div class="trace">${t.journal.map(e => `<span>${esc(e)}</span>`).join("")}</div>`;
   if (t.etat === "termine") {
+    if (t.fuite && t.fuite.length) corps += `<div class="boite err"><b>Attention : Claude a vu ces textes malgré le masquage :</b> ${t.fuite.map(esc).join(", ")}</div>`;
+    if (t.masques && t.masques.length || t.logos_retires)
+      corps += `<div class="masq">Masqué avant envoi à Claude : ${t.masques.map(esc).join(", ") || "-"}${t.logos_retires ? ` ; ${t.logos_retires} logo(s) retiré(s)` : ""}</div>`;
+    else corps += `<div class="masq">Aucun nom de client trouvé à masquer dans ce plan : indique-le dans « Nom du client » si besoin.</div>`;
     corps += points(t.points) + boutons(t.dossier, t.fichiers);
   }
   if (t.etat === "erreur") {
@@ -160,6 +179,8 @@ async function envoyer(liste) {
   const fd = new FormData();
   pdfs.forEach(f => fd.append("fichiers", f));
   fd.append("consignes", $("consignes").value.trim());
+  fd.append("nom_client", $("nom-client").value.trim());
+  fd.append("autoriser_scan", $("scan").checked ? "1" : "");
   try {
     const r = await api("/api/deposer", { method: "POST", body: fd });
     msg("okb", `${r.length} plan(s) ajouté(s) : Claude s'en occupe.`);
@@ -189,6 +210,17 @@ document.addEventListener("click", async e => {
   }
 });
 
+api("/api/noms").then(d => {
+  $("noms").value = (d.noms || []).join("\n");
+  $("c-masq").textContent = d.actif ? "Masquage du client actif" : "Masquage désactivé";
+  $("c-masq").className = "chip " + (d.actif ? "ok" : "ko");
+}).catch(() => {});
+$("b-noms").addEventListener("click", async () => {
+  try {
+    const d = await api("/api/noms", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ noms: $("noms").value.split("\n") }) });
+    $("noms").value = d.noms.join("\n"); $("noms-etat").textContent = `${d.noms.length} nom(s) enregistré(s)`;
+  } catch (e) { $("noms-etat").textContent = e.message; }
+});
 api("/api/etat").then(s => {
   $("c-claude").textContent = s.claude ? "Claude Code prêt" : "Claude Code introuvable";
   $("c-claude").className = "chip " + (s.claude ? "ok" : "ko");

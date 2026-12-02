@@ -1,7 +1,7 @@
 {
   "cartouche": {
-    "client": "Transmissions Martin",
-    "reference_client": "TM-AX-0042",
+    "client": "Client B (exemple)",
+    "reference_client": "B-AX-0042",
     "indice_client": "B",
     "designation": "Axe d'entraînement",
     "reference_interne": "CNX-0002",

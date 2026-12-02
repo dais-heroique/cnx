@@ -52,6 +52,17 @@ uniquement depuis ce PC). Glisse un ou plusieurs PDF clients dedans : chaque pla
 **Voir le plan PDF**, **Ouvrir dans FreeCAD**, **Ouvrir le dossier** et la liste des points à vérifier.
 Tous les dossiers déjà générés restent listés. En ligne de commande : `python -m cnx.cli interface`.
 
+### Confidentialité : Claude ne voit pas le nom du client
+Avant tout envoi, CNX crée **sur le PC** une copie masquée du plan : nom du client (champ de l'interface ou liste
+`C:\CNX\noms_a_masquer.txt`), libellé « Client : … », raisons sociales (SAS, SARL, Inc., GmbH…), e-mails,
+téléphones, sites web, logos, métadonnées et nom de fichier sont remplacés par des codes (`CLIENT-7F3A-1`…).
+Claude ne travaille qu'avec ces codes ; CNX remet les vrais noms dans les fichiers à la fin, localement
+(la table des codes ne quitte jamais le PC). Pendant le traitement automatique, Claude n'a **aucun outil
+intégré** (`--tools ""` : ni fichiers, ni commandes, ni internet), seulement les outils CNX, et chaque échange
+est contrôlé pour qu'aucun nom masqué n'y apparaisse. Vérifié en réel : zéro occurrence du client dans le
+journal complet de la session Claude. Les PDF scannés (sans texte) sont bloqués par défaut. Désactivation :
+`CNX_MASQUAGE=0`.
+
 ### Avec Claude Code
 Déposer le PDF dans **CNX - 1 Déposer les plans clients** (Bureau), ouvrir **CNX - Claude Code**, puis :
 ```

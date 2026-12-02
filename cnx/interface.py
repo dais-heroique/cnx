@@ -46,6 +46,11 @@ class Travail:
     compte_rendu: str = ""
     erreur: str = ""
     fichiers: list = field(default_factory=list)
+    nom_client: str = ""  # reste sur le PC : masqué avant envoi à Claude
+    autoriser_scan: bool = False
+    masques: list = field(default_factory=list)  # textes remplacés par des codes (affichage local)
+    logos_retires: int = 0
+    fuite: list = field(default_factory=list)
 
 
 class Gestionnaire:
@@ -63,7 +68,8 @@ class Gestionnaire:
         threading.Thread(target=self._boucle, daemon=True).start()
 
     # ------------------------------------------------------------------ dépôt
-    def deposer(self, nom: str, contenu: bytes, consignes: str = "") -> Travail:
+    def deposer(self, nom: str, contenu: bytes, consignes: str = "", nom_client: str = "",
+                autoriser_scan: bool = False) -> Travail:
         base = re.sub(r"[^\w.\- ()àâäéèêëîïôöùûüçÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ]+", "_", Path(nom).name).strip() or "plan.pdf"
         if not base.lower().endswith(".pdf"):
             base += ".pdf"
@@ -73,7 +79,8 @@ class Gestionnaire:
             cible = self.depot / f"{Path(base).stem} ({k}).pdf"
             k += 1
         cible.write_bytes(contenu)
-        t = Travail(id=uuid.uuid4().hex[:10], fichier=cible.name, chemin=str(cible), consignes=consignes)
+        t = Travail(id=uuid.uuid4().hex[:10], fichier=cible.name, chemin=str(cible), consignes=consignes,
+                    nom_client=nom_client.strip(), autoriser_scan=autoriser_scan)
         with self.verrou:
             self.travaux[t.id] = t
         self.file.put(t.id)
@@ -109,9 +116,14 @@ class Gestionnaire:
                         t.journal.append(etape)
 
             try:
-                res = traiter_plan(Path(t.chemin), self.sorties, t.consignes, rappel=rappel)
+                noms = [n.strip() for n in re.split(r"[;\n]", t.nom_client) if n.strip()]
+                res = traiter_plan(Path(t.chemin), self.sorties, t.consignes, rappel=rappel, noms_masques=noms,
+                                   autoriser_scan=t.autoriser_scan)
                 with self.verrou:
                     t.etat, t.etape = "termine", "Terminé"
+                    t.masques = res.get("masques", [])
+                    t.logos_retires = res.get("logos_retires", 0)
+                    t.fuite = res.get("fuite", [])
                     t.dossier = Path(res["dossier"]).name
                     t.points = res.get("points_a_verifier", [])
                     t.compte_rendu = res.get("compte_rendu", "")
@@ -199,14 +211,28 @@ def creer_app(entrees: Path, sorties: Path, port: int = 8765):
                 "entrees": str(g.entrees), "sorties": str(g.sorties), "societe": os.environ.get("CNX_SOCIETE", "")}
 
     @app.post("/api/deposer")
-    async def deposer(fichiers: list[UploadFile] = File(...), consignes: str = Form("")):
+    async def deposer(fichiers: list[UploadFile] = File(...), consignes: str = Form(""), nom_client: str = Form(""),
+                      autoriser_scan: str = Form("")):
         crees = []
         for f in fichiers:
             contenu = await f.read()
             if not contenu.startswith(b"%PDF"):
                 raise HTTPException(400, f"« {f.filename} » n'est pas un PDF")
-            crees.append(asdict(g.deposer(f.filename or "plan.pdf", contenu, consignes)))
+            crees.append(asdict(g.deposer(f.filename or "plan.pdf", contenu, consignes, nom_client,
+                                          autoriser_scan in ("1", "true", "on"))))
         return crees
+
+    @app.get("/api/noms")
+    def noms_get():
+        from .masquage import fichier_noms, lire_noms, masquage_actif
+        return {"noms": lire_noms(), "fichier": str(fichier_noms()), "actif": masquage_actif()}
+
+    @app.post("/api/noms")
+    async def noms_post(request: Request):
+        from .masquage import ecrire_noms, lire_noms
+        d = await request.json()
+        ecrire_noms([n for n in d.get("noms", []) if isinstance(n, str)])
+        return {"noms": lire_noms()}
 
     @app.get("/api/travaux")
     def travaux():

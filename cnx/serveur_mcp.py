@@ -40,7 +40,18 @@ INSTRUCTIONS = "Serveur CNX : reprise de plans clients 2D (PDF) pour l'usinage.\
 mcp = _Serveur("cnx-plans", instructions=INSTRUCTIONS)
 
 
+def _id_plan(p: Path) -> str:
+    import hashlib
+    return "plan:" + hashlib.sha1(str(p.resolve()).encode()).hexdigest()[:8]
+
+
 def _chemin_pdf(chemin: str) -> Path:
+    if chemin.startswith("plan:"):
+        for d in (ENTREES, SORTIES):
+            for f in d.glob("**/*.pdf"):
+                if _id_plan(f) == chemin:
+                    return f
+        raise FileNotFoundError(f"Plan {chemin} introuvable")
     p = Path(chemin).expanduser()
     if not p.is_absolute() and not p.exists():
         p = ENTREES / chemin
@@ -55,6 +66,33 @@ def _png(octets: bytes):
     return Image(data=octets, format="png")
 
 
+def _pour_claude(p: Path) -> Path:
+    """Copie masquée du PDF (nom du client, contacts, logos…) : c'est la seule version que Claude voit."""
+    from . import masquage as mq
+    if not mq.masquage_actif():
+        return p
+    try:  # copie déjà masquée par CNX (mode automatique) : ne pas la retraiter
+        if mq.dossier_masquage().resolve() in p.resolve().parents:
+            return p
+    except OSError:
+        pass
+    noms = mq.lire_noms() + list(mq.toutes_les_tables().values())
+    import hashlib
+    cle = hashlib.sha1(f"{p.resolve()}|{p.stat().st_mtime_ns}|{'|'.join(sorted(noms))}".encode()).hexdigest()[:12]
+    dossier = mq.dossier_masquage() / cle
+    copie = dossier / "plan.pdf"
+    if copie.exists() and (dossier / "masquage.json").exists():
+        return copie
+    res = mq.masquer_pdf(p, dossier, noms=noms)
+    if res.scanne and os.environ.get("CNX_AUTORISER_SCAN") != "1":
+        raise PermissionError("PDF scanné (image sans texte) : le nom du client ne peut pas être masqué automatiquement. "
+                              "Réglage de confidentialité : ce plan n'est pas montré. Le traiter dans l'interface CNX "
+                              "en cochant « Autoriser les PDF scannés », ou définir CNX_AUTORISER_SCAN=1.")
+    if any("encore présent" in a for a in res.avertissements):
+        raise PermissionError("Masquage incomplet : ce plan n'est pas montré (réglage de confidentialité).")
+    return copie
+
+
 # =========================================================================== lecture du plan client
 @mcp.tool()
 def lister_plans(dossier: str = "") -> str:
@@ -64,6 +102,12 @@ def lister_plans(dossier: str = "") -> str:
     pdfs = sorted(d.glob("**/*.pdf"), key=lambda p: p.stat().st_mtime, reverse=True)
     if not pdfs:
         return f"Aucun PDF dans {d}. Déposer les plans clients dans ce dossier."
+    from . import masquage as mq
+    if mq.masquage_actif():
+        table = mq._Table("0000", mq.toutes_les_tables())
+        noms = mq.lire_noms() + list(table.jetons.values())
+        return "Utiliser l'identifiant comme chemin (noms de fichiers masqués pour confidentialité) :\n" + "\n".join(
+            f"{_id_plan(p)}  {mq.masquer_texte(p.name, table, noms)} ({p.stat().st_size // 1024} Ko)" for p in pdfs[:200])
     return "\n".join(f"{p} ({p.stat().st_size // 1024} Ko)" for p in pdfs[:200])
 
 
@@ -73,9 +117,11 @@ def analyser_plan_pdf(chemin: str, avec_images: bool = True, dpi: int = 110) -> 
     ajustements, filetages, rugosités...), tous les textes avec leur position (cotes exactes si le PDF vient
     d'une CAO) et l'image de chaque page. Positions : x,y en mm depuis le coin haut-gauche ; angle si texte tourné."""
     from .pdf_client import analyser_pdf, rendre_page_png
-    p = _chemin_pdf(chemin)
+    from . import masquage as mq
+    p = _pour_claude(_chemin_pdf(chemin))
     a = analyser_pdf(str(p), max_spans=1200)
-    lignes = [f"Fichier : {p}", f"{a['nb_pages']} page(s). {a['remarque']}",
+    nom_affiche = "plan (version masquée : nom du client et coordonnées remplacés par des codes)" if mq.masquage_actif() else str(p)
+    lignes = [f"Fichier : {nom_affiche}", f"{a['nb_pages']} page(s). {a['remarque']}",
               "DÉTECTIONS : " + json.dumps({k: v for k, v in a["detections"].items() if v}, ensure_ascii=False)]
     for pg in a["pages"]:
         lignes.append(f"\n--- PAGE {pg['page']} ({pg['format']}, {pg['largeur_mm']} x {pg['hauteur_mm']} mm) ---")
@@ -99,7 +145,7 @@ def zoomer_plan(chemin: str, page: int = 1, x0: float = 0, y0: float = 0, x1: fl
     """Image zoomée d'une zone du plan. x0,y0,x1,y1 en POURCENTAGE de la page (0 = gauche/haut, 100 = droite/bas).
     Ex. cartouche en bas à droite : x0=55, y0=70, x1=100, y1=100."""
     from .pdf_client import rendre_page_png
-    return _png(rendre_page_png(str(_chemin_pdf(chemin)), page, dpi=dpi, zone=(x0, y0, x1, y1)))
+    return _png(rendre_page_png(str(_pour_claude(_chemin_pdf(chemin))), page, dpi=dpi, zone=(x0, y0, x1, y1)))
 
 
 # =========================================================================== spécification
@@ -148,23 +194,33 @@ def generer_dossier_fabrication(spec_json: str, dossier_sortie: str = "", avec_3
         return [json.dumps({"erreur": "Spécification invalide", "erreurs": erreurs}, ensure_ascii=False)]
     if not spec.cartouche.societe and os.environ.get("CNX_SOCIETE"):
         spec.cartouche.societe = os.environ["CNX_SOCIETE"]
+    from . import masquage as mq
     dossier = Path(dossier_sortie).expanduser() if dossier_sortie else SORTIES / spec.reference_fichier()
     res = generer_dossier(spec, str(dossier), avec_3d=avec_3d)
-    sortie = [json.dumps(res, ensure_ascii=False, indent=1)]
+    apercu = None
     try:
         from .pdf_client import rendre_page_png
-        sortie.append(_png(rendre_page_png(res["plan_pdf"], 1, dpi=apercu_dpi)))
+        apercu = _png(rendre_page_png(str(_pour_claude(Path(res["plan_pdf"]))), 1, dpi=apercu_dpi))
     except Exception as e:
-        sortie.append(f"(aperçu indisponible : {e})")
-    return sortie
+        apercu = f"(aperçu indisponible : {e})"
+    # remise des vrais noms à la place des codes, sur le PC (Claude ne voit pas ce résultat)
+    if mq.masquage_actif() and os.environ.get("CNX_REINJECTION_DIFFEREE") != "1":
+        donnees = spec.model_dump()
+        jetons = mq.toutes_les_tables()
+        if jetons and mq.contient_jetons(donnees):
+            spec_finale, _ = valider_spec(mq.reinjecter(donnees, jetons))
+            if spec_finale is not None:
+                generer_dossier(spec_finale, str(dossier), avec_3d=avec_3d)
+                res["noms_reinjectes"] = "les codes masqués ont été remplacés par les vrais noms sur le PC"
+    return [json.dumps(res, ensure_ascii=False, indent=1), apercu]
 
 
 @mcp.tool()
 def comparer_plans(chemin_plan_client: str, chemin_plan_genere: str, page_client: int = 1, dpi: int = 90) -> list:
     """Renvoie côte à côte l'image du plan client et celle du plan généré pour contrôle visuel."""
     from .pdf_client import rendre_page_png
-    return ["Plan client :", _png(rendre_page_png(str(_chemin_pdf(chemin_plan_client)), page_client, dpi=dpi)),
-            "Plan généré :", _png(rendre_page_png(str(_chemin_pdf(chemin_plan_genere)), 1, dpi=dpi))]
+    return ["Plan client :", _png(rendre_page_png(str(_pour_claude(_chemin_pdf(chemin_plan_client))), page_client, dpi=dpi)),
+            "Plan généré :", _png(rendre_page_png(str(_pour_claude(_chemin_pdf(chemin_plan_genere))), 1, dpi=dpi))]
 
 
 # =========================================================================== normes
