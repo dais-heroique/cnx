@@ -163,6 +163,14 @@ def guide(chemin: Path):
         "ouvrir le fichier lui-même, il verrait l'original.",
     ]))
 
+    L.append(P("Rien ne doit être oublié : les angles et les petits détails", "h2"))
+    L.append(P("Claude lit le plan avec trois aides automatiques calculées sur ton PC : un <b>inventaire</b> de tous les "
+               "angles (écrits, et aussi ceux simplement tracés dans le dessin, comme un creux à 60°), un <b>balayage</b> du "
+               "plan en petites tuiles agrandies, et un <b>contrôle de couverture</b> qui liste tout ce qui est sur le plan "
+               "mais pas dans le résultat. Ce contrôle est rejoué à la fin : s'il reste quelque chose, un encadré orange "
+               "l'indique dans l'interface (et dans le rapport). Les rainures en V sont dessinées ; les autres formes "
+               "inclinées sont notées dans le tableau ANGLES et dans les points à vérifier.", "p"))
+
     L.append(P("5. FreeCAD à la place de SolidWorks", "h1"))
     L.append(puces([
         "Double-cliquer sur le fichier <b>.FCStd</b> du dossier : FreeCAD s'ouvre avec la pièce 3D.",

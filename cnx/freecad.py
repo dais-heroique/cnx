@@ -67,6 +67,9 @@ def _donnees(spec: SpecPiece, dossier: str, step: str, base: str, format_plan: s
              ("Quantité", ca.quantite or ""), ("Matière", mat), ("Traitement(s)", trait),
              ("Tolérance générale", spec.tolerance_generale), ("État de surface", ra), ("Arêtes", spec.aretes),
              ("Masse estimée", masse), ("Plan de fabrication CNX", base + "_plan.pdf")]
+    for i, a in enumerate(spec.angles, 1):
+        infos.append((f"Angle {i}", f"{a.libelle} : {fmt(a.valeur)}°" + (f" {a.tolerance}" if a.tolerance else "")
+                      + (f" ({a.mesure})" if a.mesure else "")))
     for i, n in enumerate(spec.notes, 1):
         infos.append((f"Note {i}", n))
     for i, p in enumerate(spec.points_a_verifier, 1):

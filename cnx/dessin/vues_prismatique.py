@@ -334,6 +334,45 @@ def construire(spec: SpecPiece) -> Dessin:
         rep = pc.repere or prochaine_lettre()
         poches.append((pc, rep, _poly_poche(pc)))
 
+    # ---------------------------------------------------------------- rainures en V (flancs inclinés)
+    rv_list = []
+    for rv in pr.rainures_v:
+        rep = rv.repere or prochaine_lettre()
+        demi_a = math.tan(math.radians(rv.angle / 2))
+        if demi_a <= 1e-6 or not (0 < rv.angle < 180):
+            avert.append(f"Rainure en V {rep} : angle {rv.angle}° impossible")
+            continue
+        prof = rv.profondeur if rv.profondeur else ((rv.ouverture / 2) / demi_a if rv.ouverture else None)
+        if not prof:
+            avert.append(f"Rainure en V {rep} : profondeur ou ouverture manquante")
+            continue
+        ouv = 2 * prof * demi_a
+        if rv.profondeur and rv.ouverture and abs(ouv - rv.ouverture) > 0.15:
+            avert.append(f"Rainure en V {rep} : ouverture cotée {fmt(rv.ouverture)} ≠ {fmt(ouv)} calculée avec {fmt(rv.angle)}° et prof. {fmt(prof)}")
+        if prof >= e:
+            avert.append(f"Rainure en V {rep} : profondeur {fmt(prof)} ≥ épaisseur {fmt(e)}")
+            prof = e * 0.98
+            ouv = 2 * prof * demi_a
+        along = (y0, y1) if rv.direction == "Y" else (x0, x1)
+        a0 = along[0] if rv.debut is None else rv.debut
+        a1 = along[1] if rv.fin is None else rv.fin
+        rv_list.append((rv, rep, prof, ouv, a0, a1, a0 <= along[0] + 1e-6, a1 >= along[1] - 1e-6))
+
+    def _coupures(face, direction):
+        """Intervalles (u0,u1) où le bord de face est coupé par une rainure en V débouchant sur le côté de la vue."""
+        return [(rv.position - ouv / 2, rv.position + ouv / 2) for rv, rep, prof, ouv, a0, a1, o0, o1 in rv_list
+                if rv.face == face and rv.direction == direction and o0 and o1]
+
+    def _segments_sans(u_min, u_max, coupures):
+        pts, cur = [], u_min
+        for c0, c1 in sorted(coupures):
+            if c0 > cur:
+                pts.append((cur, c0))
+            cur = max(cur, c1)
+        if cur < u_max:
+            pts.append((cur, u_max))
+        return pts
+
     # ================================================================ VUE PRINCIPALE
     vp = Vue("principale", "principale", titre="")
     vp.geom += ents_contour
@@ -352,6 +391,21 @@ def construire(spec: SpecPiece) -> Dessin:
                 from .entites import Polyligne
                 vp.geom.append(Polyligne(list(ring), True, trait))
         vp.cotes.append(Repere(pc.x, pc.y, rep, 0, 0))
+
+    for rv, rep, prof, ouv, a0, a1, o0, o1 in rv_list:
+        trait = "visible" if rv.face == "dessus" else "cache"
+        u0, u1 = rv.position - ouv / 2, rv.position + ouv / 2
+        for u in (u0, u1, rv.position):
+            tr = trait if u != rv.position else ("fin" if rv.face == "dessus" else "cache")
+            if rv.direction == "Y":
+                vp.geom.append(Ligne(u, a0, u, a1, tr))
+            else:
+                vp.geom.append(Ligne(a0, u, a1, u, tr))
+        for fermee, a in ((not o0, a0), (not o1, a1)):
+            if fermee:
+                vp.geom.append(Ligne(u0, a, u1, a, trait) if rv.direction == "Y" else Ligne(a, u0, a, u1, trait))
+        vp.cotes.append(Repere(rv.position if rv.direction == "Y" else (a0 + a1) / 2,
+                               (a0 + a1) / 2 if rv.direction == "Y" else rv.position, rep, 0, 0))
 
     for t in trous:
         p = t.p
@@ -445,6 +499,8 @@ def construire(spec: SpecPiece) -> Dessin:
                 ajoute(cx, cy)
     for pc, rep, pg in poches:
         ajoute(pc.x, pc.y)
+    for rv, rep, prof, ouv, a0, a1, o0, o1 in rv_list:
+        ajoute(*((rv.position, y0) if rv.direction == "Y" else (x0, rv.position)))
     for (sx, sy) in sommets:
         ajoute(sx, sy)
     if c.type != "disque":
@@ -466,7 +522,23 @@ def construire(spec: SpecPiece) -> Dessin:
     # ================================================================ VUE DE DESSOUS (vue depuis Y+, placée sous la principale)
     vd = Vue("dessous", "dessous")
     vd.bbox = (x0, -e, x1, 0)
-    vd.geom += [Ligne(x0, 0, x1, 0), Ligne(x1, 0, x1, -e), Ligne(x1, -e, x0, -e), Ligne(x0, -e, x0, 0)]
+    vd.geom += [Ligne(x1, 0, x1, -e), Ligne(x0, -e, x0, 0)]
+    for (ya, zb) in ((0, "dessous"), (-e, "dessus")):
+        for (c0, c1) in _segments_sans(x0, x1, _coupures(zb, "Y")):
+            vd.geom.append(Ligne(c0, ya, c1, ya))
+    for rv, rep, prof, ouv, a0, a1, o0, o1 in rv_list:
+        zs = e if rv.face == "dessus" else 0.0
+        sens = -1 if rv.face == "dessus" else 1
+        u0, u1 = rv.position - ouv / 2, rv.position + ouv / 2
+        zf = zs + sens * prof
+        if rv.direction == "Y":
+            tr = "visible" if (o1) else "cache"
+            vd.geom += [Ligne(u0, -zs, rv.position, -zf, tr), Ligne(rv.position, -zf, u1, -zs, tr)]
+            if not o0 or not o1:  # rainure fermée d'un côté : le bord reste tracé, flancs en pointillés
+                vd.geom.append(Ligne(u0, -zs, u1, -zs, "cache"))
+        else:
+            vd.geom.append(Ligne(a0, -zf, a1, -zf, "cache"))
+            vd.geom.append(Ligne(a0, -zs, a1, -zs, "cache")) if False else None
     # arêtes verticales du contour vues depuis Y+
     for xv in _aretes_verticales(c, poly, ents_contour, "x", y1, x0, x1):
         vis = xv[1]
@@ -490,10 +562,23 @@ def construire(spec: SpecPiece) -> Dessin:
 
     # ================================================================ VUE DE DROITE (vue depuis X-, placée à droite)
     lateraux = any(t.face in ("gauche", "droite") for t in trous)
-    if lateraux or e > 0.3 * min(L, W):
+    if lateraux or e > 0.3 * min(L, W) or any(r[0].direction == "X" for r in rv_list):
         vr = Vue("droite", "droite")
         vr.bbox = (0, y0, e, y1)
-        vr.geom += [Ligne(0, y0, e, y0), Ligne(e, y0, e, y1), Ligne(e, y1, 0, y1), Ligne(0, y1, 0, y0)]
+        vr.geom += [Ligne(0, y0, e, y0), Ligne(e, y1, 0, y1)]
+        for (xa, zb) in ((0, "dessous"), (e, "dessus")):
+            for (c0, c1) in _segments_sans(y0, y1, _coupures(zb, "X")):
+                vr.geom.append(Ligne(xa, c0, xa, c1))
+        for rv, rep, prof, ouv, a0, a1, o0, o1 in rv_list:
+            zs = e if rv.face == "dessus" else 0.0
+            sens = -1 if rv.face == "dessus" else 1
+            u0, u1 = rv.position - ouv / 2, rv.position + ouv / 2
+            zf = zs + sens * prof
+            if rv.direction == "X":
+                tr = "visible" if o0 else "cache"
+                vr.geom += [Ligne(zs, u0, zf, rv.position, tr), Ligne(zf, rv.position, zs, u1, tr)]
+            else:
+                vr.geom.append(Ligne(zf, a0, zf, a1, "cache"))
         for yv in _aretes_verticales(c, poly, ents_contour, "y", x0, y0, y1):
             vr.geom.append(Ligne(0, yv[0], e, yv[0], "visible" if yv[1] else "cache"))
         for t in trous:
@@ -519,6 +604,19 @@ def construire(spec: SpecPiece) -> Dessin:
         tl = tol_depuis(t.p.tolerance, t.p.diametre, None)
         if tl and not t.filet:
             ajust.append((f"Ø{fmt(t.p.diametre)} ({t.repere})", texte_tol(tl), tl.sup, tl.inf, t.p.diametre))
+    for rv, rep, prof, ouv, a0, a1, o0, o1 in rv_list:
+        axe = f"{'X' if rv.direction == 'Y' else 'Y'}={fmt(rv.position)}"
+        txt = (f"Rainure en V {fmt(rv.angle)}° (angle inclus entre flancs), prof. {fmt(prof)}, ouverture {fmt(ouv)}, "
+               f"arête du fond à {axe}, {'sur toute la longueur' if (o0 and o1) else f'de {fmt(a0)} à {fmt(a1)}'}")
+        if rv.tolerance_angle:
+            txt += f", angle {rv.tolerance_angle}"
+        if rv.face == "dessous":
+            txt += ", face dessous"
+        if rv.note:
+            txt += ", " + rv.note
+        elements.append(LigneTable(rep, "1", txt))
+        if rv.tolerance_angle:
+            from ..normes.tolerances import ToleranceInconnue  # noqa: F401
     for pc, rep, pg in poches:
         if pc.forme == "circulaire":
             txt = f"Lamage/poche Ø{fmt(pc.diametre)}"
@@ -551,6 +649,8 @@ def construire(spec: SpecPiece) -> Dessin:
     for pc, rep, pg in poches:
         prof = e if pc.profondeur is None else min(pc.profondeur, e)
         vol -= pg.intersection(poly).area * prof
+    for rv, rep, prof, ouv, a0, a1, o0, o1 in rv_list:
+        vol -= 0.5 * ouv * prof * max(a1 - a0, 0)
     for t in trous:
         vol -= math.pi * (t.d / 2) ** 2 * t.prof
         if t.p.lamage:

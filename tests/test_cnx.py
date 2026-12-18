@@ -247,3 +247,52 @@ def test_claude_ne_voit_pas_le_client(tmp_path, monkeypatch):
     assert "ACME" in res["compte_rendu"].upper()
     envoye = pymupdf.open(str(dossier / "plan_envoye_a_claude.pdf"))[0].get_text().lower()
     assert "acme" not in envoye
+
+
+def _plan_v60(chemin):
+    """Plan avec un creux en V à 60° tracé mais jamais écrit, et un petit « 15° » écrit."""
+    import math
+    from reportlab.pdfgen import canvas
+    mm = 72 / 25.4
+    c = canvas.Canvas(str(chemin))
+    c.setFont("Helvetica", 9)
+    ox, oy, h = 50, 120, 10
+    d = h * math.tan(math.radians(30))
+    pts = [(ox, oy), (ox + 100, oy), (ox + 100, oy + 40), (ox + 50 + d, oy + 40), (ox + 50, oy + 40 - h),
+           (ox + 50 - d, oy + 40), (ox, oy + 40), (ox, oy)]
+    for a, b in zip(pts, pts[1:]):
+        c.line(a[0] * mm, a[1] * mm, b[0] * mm, b[1] * mm)
+    c.drawString(60 * mm, 60 * mm, "15\u00b0")
+    c.drawString(60 * mm, 40 * mm, "MATERIAL: AL 7075-T6")
+    c.showPage()
+    c.save()
+    return Path(chemin)
+
+
+def test_inventaire_trouve_les_angles_traces(tmp_path):
+    from cnx.inventaire import couverture, inventaire_pdf
+    inv = inventaire_pdf(_plan_v60(tmp_path / "v60.pdf"))
+    p = inv["pages"][0]
+    assert p["texte"]["angles"] == [15.0]
+    assert {g["angle"] for g in p["geometrie"]["groupes"]} == {60.0, 120.0}
+    assert any(e["angle"] == 60.0 for e in p["geometrie"]["angles_entre_voisins"])
+    vide = {"type_piece": "prismatique"}
+    manque = couverture(vide, inv)
+    assert not manque["complet"] and manque["angles_ecrits"] and manque["angles_dessines"]
+    assert not manque["ajustements"], "T6 (état de l'alliage) n'est pas un ajustement"
+    rempli = dict(vide, angles=[{"libelle": "V", "valeur": 60}, {"libelle": "x", "valeur": 15}])
+    assert couverture(rempli, inv)["complet"]
+
+
+def test_rainure_en_v_plan_et_3d(tmp_path):
+    spec_d = json.loads((RACINE / "exemples" / "plaque_support.json").read_text(encoding="utf-8"))
+    spec_d["prismatique"]["rainures_v"] = [{"face": "dessus", "direction": "Y", "position": 60, "angle": 60, "profondeur": 8}]
+    spec, err = valider_spec(spec_d)
+    assert not err
+    res = generer_dossier(spec, str(tmp_path))
+    assert res["masse_kg"] and not [a for a in res["avertissements"] if "Rainure" in a]
+    from cnx.dessin import construire_dessin
+    d = construire_dessin(spec)
+    assert any("Rainure en V 60°" in e.designation for e in d.elements)
+    spec_d["prismatique"]["rainures_v"][0]["profondeur"] = 25  # plus profonde que la pièce : signalé
+    assert any("épaisseur" in a for a in construire_dessin(valider_spec(spec_d)[0]).avertissements)

@@ -242,9 +242,24 @@ def traiter_plan(pdf_path: Path, sortie: Path, consignes: str = "", rappel: Call
             points = json.loads(spec_f.read_text(encoding="utf-8")).get("points_a_verifier", [])
         except ValueError:
             pass
+    # --- contrôle final de couverture, sur le PC (plan d'origine contre description finale), sans Claude
+    couv_txt, couv = "", {}
+    try:
+        from .inventaire import couverture, inventaire_pdf, resume_texte
+        spec_f = next(dossier.glob("*_spec.json"), None)
+        if spec_f:
+            couv = couverture(json.loads(spec_f.read_text(encoding="utf-8")), inventaire_pdf(pdf_path))
+            if not couv.get("complet"):
+                couv_txt = resume_texte(couv)
+                for rap in dossier.glob("*_rapport.md"):
+                    rap.write_text(rap.read_text(encoding="utf-8") + "\n## Contrôle de couverture (automatique)\n"
+                                   + couv_txt.replace("\n- ", "\n- [ ] ") + "\n", encoding="utf-8")
+    except Exception:  # noqa: BLE001 - un contrôle ne doit jamais faire échouer le traitement
+        pass
     originaux = {mq._norm(v): v for v in jetons.values()}
     return {"dossier": str(dossier), "duree_s": round(time.time() - t0), "points_a_verifier": points,
             "compte_rendu": resultat, "fichiers": sorted(p.name for p in dossier.iterdir()), "etapes": nb_outils,
+            "couverture": couv_txt, "couverture_ok": bool(couv.get("complet", True)),
             "masques": infos_masque["masques"], "logos_retires": infos_masque["logos"],
             "fuite": sorted(originaux.get(v, v) for v in fuite)}
 

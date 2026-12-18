@@ -155,12 +155,27 @@ class Poche(_M):
     note: str = Field("", description="Peut dépasser du contour : épaulement/feuillure ouvert(e)")
 
 
+class RainureV(_M):
+    repere: str = ""
+    face: Literal["dessus", "dessous"] = "dessus"
+    direction: Literal["Y", "X"] = Field("Y", description="Axe le long duquel court la rainure (Y : rainure verticale sur la vue de dessus, profil visible dans la vue de face)")
+    position: float = Field(..., description="Position de l'arête du fond : X si direction Y, Y si direction X")
+    angle: float = Field(..., description="Angle INCLUS entre les deux flancs (ex. 60 pour une rainure en V à 60°)")
+    profondeur: Optional[float] = Field(None, description="Profondeur du fond de la rainure ; sinon calculée avec l'ouverture")
+    ouverture: Optional[float] = Field(None, description="Largeur en surface ; sinon calculée avec la profondeur")
+    debut: Optional[float] = Field(None, description="Début le long de la direction (null = depuis le bord)")
+    fin: Optional[float] = Field(None, description="Fin le long de la direction (null = jusqu'au bord opposé)")
+    tolerance_angle: str = ""
+    note: str = ""
+
+
 class Prismatique(_M):
     contour: Contour
     epaisseur: float
     tolerance_epaisseur: str = ""
     percages: list[Percage] = Field(default_factory=list)
     poches: list[Poche] = Field(default_factory=list)
+    rainures_v: list[RainureV] = Field(default_factory=list, description="Rainures en V (flancs inclinés, ex. 60°) : creux à flancs inclinés")
 
 
 # --------------------------------------------------------------------------
@@ -262,6 +277,13 @@ class CoteParticuliere(_M):
     tolerance: str = ""
 
 
+class CoteAngulaire(_M):
+    libelle: str = Field(..., description="Où est l'angle (ex. 'Flancs de la rainure en V', 'Poche inclinée', 'Pan coupé côté droit')")
+    valeur: float = Field(..., description="Valeur de l'angle en degrés, exactement comme sur le plan")
+    tolerance: str = Field("", description="ex. '±0.5°', '+0.2/0'")
+    mesure: str = Field("", description="Entre quoi et quoi (ex. 'entre les deux flancs', 'par rapport à la face dessus')")
+
+
 class Reference(_M):
     lettre: str
     element: str = Field(..., description="Élément de référence (ex. 'Face dessous', 'Axe alésage Ø20H7')")
@@ -289,6 +311,10 @@ class SpecPiece(_M):
     type_piece: Literal["prismatique", "revolution"]
     prismatique: Optional[Prismatique] = None
     revolution: Optional[Revolution] = None
+    angles: list[CoteAngulaire] = Field(default_factory=list, description=(
+        "TOUS les angles du plan client (60°, 30°, 15°… y compris les petits angles et ceux qui ne sont pas cotés mais "
+        "visibles dans le dessin). Imprimés dans le tableau ANGLES du plan. À renseigner EN PLUS du champ « angle » de "
+        "l'élément quand il existe (poche, fraisure, motif)"))
     cotes_particulieres: list[CoteParticuliere] = Field(default_factory=list, description="Cotes tolérancées non portées par les éléments ci-dessus")
     references: list[Reference] = Field(default_factory=list)
     tolerances_geometriques: list[ToleranceGeometrique] = Field(default_factory=list)

@@ -697,6 +697,9 @@ def _tableaux(spec: SpecPiece, dessin: Dessin, largeur: float) -> list[Bloc]:
     g = _bloc_gdt(spec, largeur)
     if g:
         blocs.append(g)
+    if spec.angles:
+        lignes = [(a.libelle, fmt(a.valeur) + "°", a.tolerance or "-", a.mesure or "-") for a in spec.angles]
+        blocs.append(_bloc_table("ANGLES", ["Où", "Valeur", "Tol.", "Entre"], [4.2, 1.5, 1.4, 3.6], lignes, largeur))
     if spec.cotes_particulieres:
         from .format import tol_depuis
         lignes = []

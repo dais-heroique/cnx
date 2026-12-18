@@ -28,6 +28,14 @@ CONVENTIONS DE LA SPÉCIFICATION (à respecter strictement)
 - etat_surface.ra_general = Ra général du cartouche ; ra_specifiques = les autres Ra présents sur les vues.
 - Recopier dans "notes" les notes du plan client utiles à la fabrication (sauf celles déjà portées ailleurs).
 - cotes_particulieres : toute cote tolérancée importante qui n'est pas portée par un élément de la spec.
+- ANGLES : relever TOUS les angles du plan, même petits ou non cotés (60°, 30°, 15°…) : champ « angle » de l'élément
+  quand il existe (poche : orientation de la poche ; fraisure ; motif) ET liste « angles » (libellé, valeur, entre quoi
+  et quoi).
+  CREUX / RAINURE EN V (flancs inclinés, ex. 60°) : bloc prismatique.rainures_v = angle INCLUS entre les deux flancs,
+  profondeur OU ouverture (l'autre est calculée), position de l'arête du fond (X si direction "Y", Y si direction "X"),
+  face, début/fin si elle ne traverse pas. Toujours en plus de « angles ».
+  Autre forme inclinée que la spécification ne sait pas dessiner (pan coupé, flancs de poche inclinés, perçage
+  incliné) : la décrire dans « angles » et dans points_a_verifier (« forme inclinée non dessinée par CNX »).
 - tolerances_geometriques / references : recopier les cadres de tolérance et les lettres de référence.
 - cartouche.reference_interne et cartouche.societe : laisser "" (remplis par l'atelier). dessine_par : "CNX (IA)".
 - NE JAMAIS INVENTER SANS LE DIRE : si une cote est absente, illisible ou ambiguë, choisis la valeur la plus
@@ -39,12 +47,19 @@ CONVENTIONS DE LA SPÉCIFICATION (à respecter strictement)
 
 PROCEDURE = """PROCÉDURE DE REPRISE D'UN PLAN CLIENT (outils du serveur MCP « cnx »)
 1. analyser_plan_pdf : textes exacts (cotes, cartouche, notes) + image de chaque page.
-2. zoomer_plan sur chaque zone dense (cartouche, notes, vues, cadres de tolérance) jusqu'à avoir tout lu :
-   matière, traitements, tolérance générale, états de surface, toutes les cotes, ajustements, filetages,
-   chanfreins, rayons, tolérances géométriques, indice, client, n° de plan.
-3. obtenir_schema_spec (une fois) puis écrire la spécification JSON en respectant les conventions de repère.
-4. valider_specification : corriger jusqu'à « valide »: true ; lire les avertissements.
-5. generer_dossier_fabrication : examiner l'aperçu renvoyé et le comparer au plan client (zoomer_plan sur le
-   plan généré si besoin). Corriger la spécification et régénérer tant qu'il reste un écart.
-6. Terminer par un compte rendu court : dossier généré, hypothèses prises, points à vérifier par l'humain.
-Règle absolue : ne jamais inventer une cote sans l'inscrire dans points_a_verifier."""
+2. inventaire_plan : liste AUTOMATIQUE de tous les angles (écrits ET tracés dans le dessin), Ø, R, filetages,
+   ajustements. Chaque ligne doit se retrouver dans la description. Zoomer sur chaque zone oblique listée pour
+   comprendre la forme (rainure en V, pan coupé, poche inclinée, cône, fraisure…).
+3. balayage_plan : lire TOUTES les tuiles agrandies, l'une après l'autre, sans en sauter : petites cotes, petits
+   angles, notes en marge, détails, coupes. Ajouter zoomer_plan sur tout ce qui reste peu lisible.
+   Relever : matière, traitements, tolérance générale, états de surface, toutes les cotes, ajustements, filetages,
+   chanfreins, rayons, TOUS LES ANGLES (même petits : 15°, 30°, 60°), tolérances géométriques, indice, n° de plan.
+4. obtenir_schema_spec (une fois) puis écrire la spécification JSON en respectant les conventions de repère.
+   Tout angle va dans le champ « angle » de son élément s'il existe ET dans la liste « angles ».
+5. verifier_couverture puis valider_specification : corriger jusqu'à « valide »: true et à ce que le contrôle de
+   couverture ne signale plus rien (ou que chaque reste soit expliqué dans points_a_verifier).
+6. generer_dossier_fabrication : examiner l'aperçu renvoyé ET le contrôle de couverture qui l'accompagne ; le
+   comparer au plan client (zoomer_plan). Corriger la spécification et régénérer tant qu'il reste un écart.
+7. Terminer par un compte rendu court : dossier généré, hypothèses prises, points à vérifier par l'humain.
+Règles absolues : ne jamais inventer une cote sans l'inscrire dans points_a_verifier ; ne jamais ignorer une ligne
+de l'inventaire ou du contrôle de couverture : l'intégrer, ou écrire pourquoi elle est sans objet."""

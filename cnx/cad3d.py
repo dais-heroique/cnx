@@ -139,6 +139,27 @@ def _solide_prismatique(spec: SpecPiece):
                     pass
         outils.append(outil.val())
 
+    for rv in pr.rainures_v:
+        demi = math.tan(math.radians(rv.angle / 2))
+        prof = rv.profondeur if rv.profondeur else ((rv.ouverture / 2) / demi if rv.ouverture else None)
+        if not prof or demi <= 1e-6:
+            continue
+        along = (y0, y1) if rv.direction == "Y" else (x0, x1)
+        a0 = along[0] if rv.debut is None else rv.debut
+        a1 = along[1] if rv.fin is None else rv.fin
+        zs, sens = (e, -1) if rv.face == "dessus" else (0.0, 1)
+        marge = 1.0
+        pts2 = [(rv.position, zs + sens * prof), (rv.position - (prof + marge) * demi, zs - sens * marge),
+                (rv.position + (prof + marge) * demi, zs - sens * marge)]
+        if rv.direction == "Y":
+            pts = [cq.Vector(u, a0 - (marge if a0 <= y0 + 1e-6 else 0), z) for u, z in pts2]
+            vec = cq.Vector(0, (a1 - a0) + (marge if a0 <= y0 + 1e-6 else 0) + (marge if a1 >= y1 - 1e-6 else 0), 0)
+        else:
+            pts = [cq.Vector(a0 - (marge if a0 <= x0 + 1e-6 else 0), u, z) for u, z in pts2]
+            vec = cq.Vector((a1 - a0) + (marge if a0 <= x0 + 1e-6 else 0) + (marge if a1 >= x1 - 1e-6 else 0), 0, 0)
+        face = cq.Face.makeFromWires(cq.Wire.makePolygon(pts + [pts[0]]))
+        outils.append(cq.Solid.extrudeLinear(face, vec))
+
     for o in outils:
         try:
             solide = solide.cut(o)

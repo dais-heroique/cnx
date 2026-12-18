@@ -109,6 +109,11 @@ def rapport_markdown(spec: SpecPiece, dessin, infos: dict, fichiers: list[str]) 
         L.append("## Points d'attention (traitements / matière)")
         L += [f"- {p}" for p in pa]
         L.append("")
+    if spec.angles:
+        L.append("## Angles")
+        for a in spec.angles:
+            L.append(f"- {a.libelle} : **{fmt(a.valeur)}°**" + (f" {a.tolerance}" if a.tolerance else "") + (f" ({a.mesure})" if a.mesure else ""))
+        L.append("")
     if dessin.ajustements:
         L.append("## Cotes tolérancées")
         L.append("| Cote | Tolérance | Mini | Maxi |")

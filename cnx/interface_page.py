@@ -138,6 +138,7 @@ function carteTravail(t) {
     if (t.masques && t.masques.length || t.logos_retires)
       corps += `<div class="masq">Masqué avant envoi à Claude : ${t.masques.map(esc).join(", ") || "-"}${t.logos_retires ? ` ; ${t.logos_retires} logo(s) retiré(s)` : ""}</div>`;
     else corps += `<div class="masq">Aucun nom de client trouvé à masquer dans ce plan : indique-le dans « Nom du client » si besoin.</div>`;
+    if (t.couverture) corps += `<div class="boite warn"><b>Contrôle automatique : éléments du plan client pas repris dans le résultat</b><pre class="cr">${esc(t.couverture)}</pre></div>`;
     corps += points(t.points) + boutons(t.dossier, t.fichiers);
   }
   if (t.etat === "erreur") {

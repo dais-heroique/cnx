@@ -62,6 +62,9 @@ def _chemin_pdf(chemin: str) -> Path:
     return p
 
 
+_dernier_plan: dict = {"chemin": None}
+
+
 def _png(octets: bytes):
     return Image(data=octets, format="png")
 
@@ -119,6 +122,7 @@ def analyser_plan_pdf(chemin: str, avec_images: bool = True, dpi: int = 110) -> 
     from .pdf_client import analyser_pdf, rendre_page_png
     from . import masquage as mq
     p = _pour_claude(_chemin_pdf(chemin))
+    _dernier_plan["chemin"] = str(p)
     a = analyser_pdf(str(p), max_spans=1200)
     nom_affiche = "plan (version masquée : nom du client et coordonnées remplacés par des codes)" if mq.masquage_actif() else str(p)
     lignes = [f"Fichier : {nom_affiche}", f"{a['nb_pages']} page(s). {a['remarque']}",
@@ -138,6 +142,80 @@ def analyser_plan_pdf(chemin: str, avec_images: bool = True, dpi: int = 110) -> 
         for i in range(min(a["nb_pages"], 3)):
             sortie.append(_png(rendre_page_png(str(p), i + 1, dpi=dpi)))
     return sortie
+
+
+@mcp.tool()
+def inventaire_plan(chemin: str) -> str:
+    """Inventaire AUTOMATIQUE et exhaustif du plan client : tous les angles écrits (60°, 30°…), tous les segments
+    obliques réellement tracés dans le dessin (un angle apparaît même s'il n'est écrit nulle part), les angles entre
+    deux faces voisines, tous les Ø, R, filetages, ajustements et chanfreins. À lire AVANT d'écrire la description :
+    chaque ligne doit finir dans la spécification. Positions en mm depuis le coin haut-gauche de la page."""
+    from .inventaire import inventaire_pdf
+    p = _pour_claude(_chemin_pdf(chemin))
+    _dernier_plan["chemin"] = str(p)
+    inv = inventaire_pdf(p)
+    L = [f"INVENTAIRE AUTOMATIQUE (calculé sur le plan, sans interprétation)"]
+    for pg in inv["pages"]:
+        t, g = pg["texte"], pg["geometrie"]
+        L.append(f"\n--- Page {pg['page']} ({pg['largeur_mm']} x {pg['hauteur_mm']} mm){' - SCANNÉE : géométrie non analysable' if pg['scanne'] else ''} ---")
+        L.append(f"Angles écrits : {', '.join(f'{a:g}°' for a in t['angles']) or 'aucun'}")
+        L.append(f"Diamètres : {', '.join(f'Ø{d:g}' for d in t['diametres']) or 'aucun'}")
+        L.append(f"Rayons : {', '.join(f'R{d:g}' for d in t['rayons']) or 'aucun'}")
+        L.append(f"Filetages : {', '.join(t['filetages']) or 'aucun'}")
+        L.append(f"Ajustements/tolérances ISO : {', '.join(t['ajustements']) or 'aucun'}")
+        L.append(f"Chanfreins : {', '.join(t['chanfreins']) or 'aucun'}")
+        L.append("Segments obliques dessinés (angle par rapport à l'horizontale) :")
+        if not g["groupes"]:
+            L.append("  aucun (le dessin ne contient que des traits horizontaux/verticaux et des cercles)")
+        for gr in g["groupes"]:
+            etiquette = " [hachures probables : ignorer]" if gr["hachure_probable"] else ""
+            L.append(f"  {gr['angle']:g}° (ou {gr['angle_complementaire']:g}°) : {gr['segments']} trait(s), "
+                     f"{gr['longueur_totale_mm']} mm, zone x0,y0,x1,y1 = {gr['zone_mm']}{etiquette}")
+        for e in g["angles_entre_voisins"]:
+            L.append(f"  ANGLE ENTRE DEUX FACES : {e['angle']:g}° (segments à {e['entre'][0]:g}° et {e['entre'][1]:g}°) zone {e['zone_mm']}")
+    L.append("\nÀ faire : zoomer sur chaque zone listée ci-dessus (zoomer_plan, % de la page = mm / taille de la page) pour "
+             "comprendre quelle forme elle représente (rainure en V, pan coupé, poche inclinée, cône…).")
+    return "\n".join(L)
+
+
+@mcp.tool()
+def balayage_plan(chemin: str, page: int = 1, colonnes: int = 3, lignes: int = 3, dpi: int = 200) -> list:
+    """Balaye TOUT le plan en tuiles agrandies qui se recouvrent un peu (3 x 3 par défaut) : permet de ne rien rater,
+    même les petits angles, petites cotes et notes en marge. Lire chaque tuile l'une après l'autre."""
+    from .pdf_client import rendre_page_png
+    p = _pour_claude(_chemin_pdf(chemin))
+    colonnes, lignes = max(1, min(colonnes, 5)), max(1, min(lignes, 5))
+    rec = 6.0  # recouvrement en % de la page
+    sortie = [f"Balayage en {colonnes} x {lignes} tuiles (recouvrement {rec:g} %). Ordre : de gauche à droite, de haut en bas."]
+    for j in range(lignes):
+        for i in range(colonnes):
+            x0, x1 = max(0, 100 * i / colonnes - rec), min(100, 100 * (i + 1) / colonnes + rec)
+            y0, y1 = max(0, 100 * j / lignes - rec), min(100, 100 * (j + 1) / lignes + rec)
+            sortie.append(f"Tuile colonne {i + 1}/{colonnes}, ligne {j + 1}/{lignes} (x {x0:.0f}-{x1:.0f} %, y {y0:.0f}-{y1:.0f} %) :")
+            sortie.append(_png(rendre_page_png(str(p), page, dpi=dpi, zone=(x0, y0, x1, y1))))
+    return sortie
+
+
+def _controle_couverture(spec: dict, plan: str | None = None) -> str:
+    from .inventaire import couverture, inventaire_pdf, resume_texte
+    chemin = plan or _dernier_plan["chemin"]
+    if not chemin:
+        return "Contrôle de couverture impossible : aucun plan lu (appeler d'abord analyser_plan_pdf)."
+    try:
+        return resume_texte(couverture(spec, inventaire_pdf(chemin)))
+    except Exception as e:  # noqa: BLE001
+        return f"Contrôle de couverture indisponible : {type(e).__name__} : {e}"
+
+
+@mcp.tool()
+def verifier_couverture(spec_json: str, plan: str = "") -> str:
+    """Compare la description de la pièce au plan client et liste tout ce qui est dans le plan mais PAS dans la
+    description : angles écrits, angles dessinés (segments obliques), diamètres, rayons, filetages, ajustements.
+    À appeler avant de générer, et à répéter jusqu'à ce que tout soit repris ou justifié dans points_a_verifier."""
+    spec, erreurs = valider_spec(spec_json)
+    if spec is None:
+        return "Spécification invalide : " + "; ".join(erreurs[:10])
+    return _controle_couverture(spec.model_dump(), _pour_claude(_chemin_pdf(plan)).as_posix() if plan else None)
 
 
 @mcp.tool()
@@ -212,7 +290,8 @@ def generer_dossier_fabrication(spec_json: str, dossier_sortie: str = "", avec_3
             if spec_finale is not None:
                 generer_dossier(spec_finale, str(dossier), avec_3d=avec_3d)
                 res["noms_reinjectes"] = "les codes masqués ont été remplacés par les vrais noms sur le PC"
-    return [json.dumps(res, ensure_ascii=False, indent=1), apercu]
+    couv = _controle_couverture(spec.model_dump())
+    return [json.dumps(res, ensure_ascii=False, indent=1), couv, apercu]
 
 
 @mcp.tool()

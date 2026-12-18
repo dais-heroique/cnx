@@ -63,6 +63,19 @@ est contrôlé pour qu'aucun nom masqué n'y apparaisse. Vérifié en réel : z�
 journal complet de la session Claude. Les PDF scannés (sans texte) sont bloqués par défaut. Désactivation :
 `CNX_MASQUAGE=0`.
 
+### Rien ne doit être oublié : angles, petits détails
+Claude ne se fie pas à ses yeux seuls. CNX lui fournit, calculé sur le PC :
+- **`inventaire_plan`** : tous les angles écrits (60°, 15°…) **et tous les segments obliques réellement tracés**
+  dans le dessin (un creux à 60° est détecté même si l'angle n'est écrit nulle part), avec leur position, les angles
+  entre deux faces voisines, tous les Ø, R, filetages, ajustements ;
+- **`balayage_plan`** : le plan entier en tuiles agrandies (3 x 3) lues l'une après l'autre ;
+- **`verifier_couverture`** : compare le plan à la description et liste tout ce qui manque. Le même contrôle est
+  rejoué automatiquement à la génération, puis une dernière fois sur ton PC à la fin (écrit dans le rapport et
+  affiché en orange dans l'interface). La description a une liste **`angles`** (tout angle y figure, imprimé dans le
+  tableau ANGLES du plan) et des **rainures en V** (angle inclus, profondeur/ouverture, position) dessinées dans les
+  vues, le STEP et le fichier FreeCAD. Les autres formes inclinées (pan coupé, flancs de poche inclinés, perçage
+  incliné) sont consignées dans les angles et les points à vérifier, mais pas encore dessinées.
+
 ### Avec Claude Code
 Déposer le PDF dans **CNX - 1 Déposer les plans clients** (Bureau), ouvrir **CNX - Claude Code**, puis :
 ```

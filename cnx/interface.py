@@ -51,6 +51,7 @@ class Travail:
     masques: list = field(default_factory=list)  # textes remplacés par des codes (affichage local)
     logos_retires: int = 0
     fuite: list = field(default_factory=list)
+    couverture: str = ""
 
 
 class Gestionnaire:
@@ -124,6 +125,7 @@ class Gestionnaire:
                     t.masques = res.get("masques", [])
                     t.logos_retires = res.get("logos_retires", 0)
                     t.fuite = res.get("fuite", [])
+                    t.couverture = res.get("couverture", "")
                     t.dossier = Path(res["dossier"]).name
                     t.points = res.get("points_a_verifier", [])
                     t.compte_rendu = res.get("compte_rendu", "")
