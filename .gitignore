@@ -7,3 +7,9 @@ __pycache__/
 .vercel
 sorties/
 kit/dist/
+
+# lanceurs generes par l'installateur (propres a chaque PC)
+cnx_interface.bat
+cnx_interface.sh
+cnx_surveiller.bat
+cnx_surveiller.sh
