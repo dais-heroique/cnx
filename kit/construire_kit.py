@@ -223,7 +223,17 @@ def guide(chemin: Path):
         ["Désinstaller", "DESINSTALLER_CNX.bat (tes plans et dossiers générés sont conservés)."],
     ], [52 * mm, 122 * mm]))
 
-    L.append(P("8. Gratuit et sans licence", "h1"))
+    L.append(P("8. Mettre à jour CNX (une seule commande)", "h1"))
+    L.append(P("Les mises à jour sont sur GitHub (https://github.com/dais-heroique/cnx). Double-clique sur le raccourci "
+               "<b>CNX - Mettre à jour</b> du Bureau : il télécharge la dernière version, met à jour les composants Python "
+               "et vérifie avec une pièce d'essai (1 à 3 minutes). Tes plans, dossiers générés, noms à masquer et ta "
+               "connexion à Claude sont conservés. Ensuite, fermer et rouvrir Claude Code / Claude Desktop.", "p"))
+    L.append(P("Si ton installation est ancienne et n'a pas ce raccourci, une seule fois, dans PowerShell :", "p"))
+    L.append(P("irm https://raw.githubusercontent.com/dais-heroique/cnx/claude/charming-dirac-3kf7nl/scripts/mettre_a_jour.ps1 "
+               "-OutFile $env:TEMP\\cnx_maj.ps1; powershell -NoProfile -ExecutionPolicy Bypass -File $env:TEMP\\cnx_maj.ps1", "code"))
+    L.append(P("Le dépôt GitHub doit être public (ou Git connecté à ton compte GitHub).", "petit"))
+
+    L.append(P("9. Gratuit et sans licence", "h1"))
     L.append(P("FreeCAD (licence LGPL), Python, CadQuery/OpenCascade et CNX sont gratuits, sans compte ni licence, "
                "installables sur autant de PC que tu veux. Claude utilise ton abonnement existant. SolidWorks n'est "
                "pas nécessaire : le PC qui porte la licence SolidWorks peut rester éteint.", "p"))

@@ -43,6 +43,16 @@ C:\CNX\programme\cnx_interface.bat               # ouvre l'interface
 ```
 À tout moment : raccourci **CNX - Diagnostic** (ou `python -m cnx.cli diagnostic`).
 
+## Mise à jour (une commande, sur le PC Windows)
+Raccourci **CNX - Mettre à jour** sur le Bureau, ou `C:\CNX\programme\METTRE_A_JOUR_CNX.bat`. Il télécharge la
+dernière version depuis GitHub, met à jour les composants et vérifie avec une pièce d'essai ; tes plans, dossiers,
+`noms_a_masquer.txt` et ta connexion à Claude sont conservés. Installation ancienne sans raccourci, une seule fois,
+dans PowerShell :
+```powershell
+irm https://raw.githubusercontent.com/dais-heroique/cnx/claude/charming-dirac-3kf7nl/scripts/mettre_a_jour.ps1 -OutFile $env:TEMP\cnx_maj.ps1; powershell -NoProfile -ExecutionPolicy Bypass -File $env:TEMP\cnx_maj.ps1
+```
+Branche suivie : `claude/charming-dirac-3kf7nl` (changeable avec `-Branche main` une fois fusionnée).
+
 ## Utilisation
 
 ### L'interface : tu déposes, Claude fait tout (recommandé)

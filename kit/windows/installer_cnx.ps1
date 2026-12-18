@@ -181,6 +181,7 @@ Creer-Raccourci "CNX - Dossiers de fabrication" $Sorties "" "" ""
 if ($Claude) {
     Creer-Raccourci "CNX - Claude Code" "powershell.exe" "-NoExit -Command `"Write-Host 'Taper : /reprendre-plan entrees\nom_du_plan.pdf' -ForegroundColor Cyan; & '$Claude'`"" $Dossier ""
 }
+Creer-Raccourci "CNX - Mettre à jour" "powershell.exe" "-NoProfile -ExecutionPolicy Bypass -File `\"$Programme\scripts\mettre_a_jour.ps1`\" -Dossier `\"$Dossier`\"" $Programme ""
 Creer-Raccourci "CNX - Diagnostic" "powershell.exe" "-NoExit -Command `"& '$VenvPython' -m cnx.cli diagnostic`"" $Programme ""
 # anciens raccourcis des versions précédentes
 $bureauAncien = [Environment]::GetFolderPath("Desktop")
