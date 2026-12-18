@@ -171,6 +171,13 @@ def guide(chemin: Path):
                "l'indique dans l'interface (et dans le rapport). Les rainures en V sont dessinées ; les autres formes "
                "inclinées sont notées dans le tableau ANGLES et dans les points à vérifier.", "p"))
 
+    L.append(P("Perçages oubliés, plans de plusieurs pages", "h2"))
+    L.append(P("CNX recense lui-même tous les cercles dessinés (donc tous les perçages, même non cotés) sur <b>chaque "
+               "page</b>, et les compare au nombre de trous décrits. Claude doit balayer chaque page en tuiles agrandies, "
+               "et les tableaux de perçage du PDF sont lus tels quels. Un trou oublié apparaît dans l'encadré orange de "
+               "l'interface. Pour un plan scanné ou sans diamètre écrit, CNX prévient que ce décompte n'a pas pu être fait "
+               "automatiquement.", "p"))
+
     L.append(P("5. FreeCAD à la place de SolidWorks", "h1"))
     L.append(puces([
         "Double-cliquer sur le fichier <b>.FCStd</b> du dossier : FreeCAD s'ouvre avec la pièce 3D.",

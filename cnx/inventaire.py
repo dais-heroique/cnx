@@ -130,6 +130,93 @@ def _angles_voisins(groupes: list) -> list:
     return out
 
 
+# --------------------------------------------------------------------------- cercles (perçages) dessinés
+ECHELLES_CAND = [10, 5, 4, 3, 2, 1.5, 1, 0.75, 0.5, 0.4, 0.25, 0.2, 0.1, 0.05, 0.04, 0.02]
+
+
+def cercles_page(page) -> list[dict]:
+    """Tous les cercles complets du dessin (courbes de Bézier ou polygones réguliers), en mm de page."""
+    mots = page.get_text("words")
+    res = []
+    try:
+        dessins = page.get_drawings()
+    except Exception:
+        return res
+    for d in dessins:
+        items = d.get("items", [])
+        if not items:
+            continue
+        r = d.get("rect")
+        centre = diametre = None
+        if all(it[0] == "c" for it in items) and len(items) in (4, 8):
+            w, h = r.width * MM, r.height * MM
+            if min(w, h) >= 0.8 and abs(w - h) <= 0.08 * max(w, h):
+                diametre, centre = (w + h) / 2, ((r.x0 + r.x1) / 2 * MM, (r.y0 + r.y1) / 2 * MM)
+        elif len(items) >= 12 and all(it[0] == "l" for it in items):
+            pts = [(it[1].x * MM, it[1].y * MM) for it in items]
+            fin = items[-1][2]
+            if abs(fin.x * MM - pts[0][0]) < 0.2 and abs(fin.y * MM - pts[0][1]) < 0.2:
+                cx, cy = sum(x for x, _ in pts) / len(pts), sum(y for _, y in pts) / len(pts)
+                rayons = [math.hypot(x - cx, y - cy) for x, y in pts]
+                moy = sum(rayons) / len(rayons)
+                if moy * 2 >= 0.8 and max(abs(x - moy) for x in rayons) <= 0.03 * moy:
+                    diametre, centre = 2 * moy, (cx, cy)
+        if diametre is None:
+            continue
+        dedans = [m for m in mots if r.x0 <= (m[0] + m[2]) / 2 <= r.x1 and r.y0 <= (m[1] + m[3]) / 2 <= r.y1]
+        bulle = bool(dedans) and sum(len(m[4]) for m in dedans) <= 3
+        pointille = str(d.get("dashes", "")).strip() not in ("", "[] 0", "[ ] 0")
+        res.append({"diametre_page": _arr(diametre), "centre": (_arr(centre[0]), _arr(centre[1])),
+                    "cache": pointille, "bulle": bulle})
+    return res
+
+
+def _echelle(cercles: list[dict], texte: str, ecrits: list[float]) -> float | None:
+    """Échelle du dessin (dimension page / dimension réelle), déduite des Ø écrits ou de « ÉCHELLE 1:2 »."""
+    cand = list(ECHELLES_CAND)
+    m = re.search(r"(?:[ée]chelle|scale)\s*:?\s*(\d+(?:[.,]\d+)?)\s*[:/]\s*(\d+(?:[.,]\d+)?)", texte, re.I)
+    if m:
+        e = _f(m.group(1)) / _f(m.group(2))
+        cand.insert(0, e)
+    diams = sorted({c["diametre_page"] for c in cercles if not c["bulle"]})
+    meilleur, score_max = None, 0
+    for e in cand:
+        score = sum(1 for d in diams if any(abs(d / e - w) <= max(0.12, 0.03 * w) for w in ecrits))
+        if score > score_max or (score == score_max and meilleur is not None and abs(math.log(e)) < abs(math.log(meilleur))
+                                  and score > 0):
+            meilleur, score_max = e, score
+    return meilleur if score_max >= 1 and (score_max >= 2 or len(diams) <= 2) else None
+
+
+def groupes_cercles(cercles: list[dict], echelle: float | None) -> list[dict]:
+    """Regroupe les cercles concentriques (un trou taraudé ou lamé = un seul groupe)."""
+    groupes: list[dict] = []
+    for c in sorted((c for c in cercles if not c["bulle"]), key=lambda c: -c["diametre_page"]):
+        for g in groupes:
+            if math.hypot(c["centre"][0] - g["centre"][0], c["centre"][1] - g["centre"][1]) <= 0.8 + 0.03 * g["diametre_max_page"]:
+                g["diametres_page"].append(c["diametre_page"])
+                g["cache"] = g["cache"] and c["cache"]
+                break
+        else:
+            groupes.append({"centre": c["centre"], "diametres_page": [c["diametre_page"]], "cache": c["cache"],
+                            "diametre_max_page": c["diametre_page"]})
+    for g in groupes:
+        g["diametres_reels"] = sorted({_arr(d / echelle) for d in g["diametres_page"]}) if echelle else []
+    return groupes
+
+
+def tableaux_page(page, maxi: int = 4) -> list[list[list[str]]]:
+    try:
+        out = []
+        for t in page.find_tables().tables[:maxi]:
+            lignes = [[(c or "").replace("\n", " ").strip() for c in ligne] for ligne in t.extract()]
+            if len(lignes) >= 2 and len(lignes[0]) >= 2:
+                out.append(lignes[:60])
+        return out
+    except Exception:
+        return []
+
+
 # --------------------------------------------------------------------------- inventaire d'un PDF
 def inventaire_pdf(chemin) -> dict:
     try:
@@ -142,8 +229,12 @@ def inventaire_pdf(chemin) -> dict:
         texte = page.get_text("text")
         v = valeurs_texte(texte)
         geo = angles_geometrie(page)
+        cercles = cercles_page(page)
+        ech = _echelle(cercles, texte, v["diametres"] + [_f(a) for a, _ in RE_FILET.findall(texte)])
         pages.append({"page": i, "largeur_mm": _arr(page.rect.width * MM), "hauteur_mm": _arr(page.rect.height * MM),
-                      "texte": v, "geometrie": geo, "scanne": len(texte.strip()) < 20})
+                      "texte": v, "geometrie": geo, "scanne": len(texte.strip()) < 20,
+                      "cercles": {"echelle": ech, "nb_cercles": len(cercles), "groupes": groupes_cercles(cercles, ech)},
+                      "tableaux": tableaux_page(page)})
     return {"pages": pages}
 
 
@@ -208,7 +299,8 @@ def couverture(spec: dict, inventaire: dict) -> dict:
     nombres = set(_nombres(spec))
     texte_spec = _textes_spec(spec).replace(",", ".").lower()
     angles_spec = _angles_spec(spec)
-    manque = {"angles_ecrits": [], "angles_dessines": [], "diametres": [], "rayons": [], "filetages": [], "ajustements": []}
+    manque = {"angles_ecrits": [], "angles_dessines": [], "diametres": [], "rayons": [], "filetages": [], "ajustements": [],
+              "trous_non_decrits": [], "trous_en_trop_sur_plan": []}
     for p in inventaire["pages"]:
         t, g = p["texte"], p["geometrie"]
         for a in t["angles"]:
@@ -238,7 +330,9 @@ def couverture(spec: dict, inventaire: dict) -> dict:
         for a in t["ajustements"]:
             if a.lower() not in texte_spec:
                 manque["ajustements"].append({"ajustement": a, "page": p["page"]})
-    for k in manque:  # dédoublonnage
+    _couverture_trous(spec, inventaire, nombres, manque)
+    manque["notes"] = list(dict.fromkeys(manque.get("notes", [])))
+    for k in [k for k in manque if k != "notes"]:  # dédoublonnage
         vus, uniques = set(), []
         for e in manque[k]:
             cle = repr(sorted(e.items()))
@@ -246,14 +340,80 @@ def couverture(spec: dict, inventaire: dict) -> dict:
                 vus.add(cle)
                 uniques.append(e)
         manque[k] = uniques
-    manque["complet"] = not any(manque[k] for k in manque if k != "complet")
+    manque["complet"] = not any(manque[k] for k in manque if k not in ("complet", "notes"))
     return manque
+
+
+def _types_trous(spec: dict) -> list[dict]:
+    """Types de perçages décrits : {diametres (Ø possibles d'un cercle), n (nombre de trous)}."""
+    try:
+        from .spec import SpecPiece
+        from .dessin.vues_prismatique import _positions
+        from .normes.filetages import info_filetage
+        sp = SpecPiece.model_validate(spec)
+    except Exception:
+        return []
+    types = []
+    if sp.prismatique:
+        for p in sp.prismatique.percages:
+            d = {p.diametre}
+            if p.taraudage:
+                try:
+                    f = info_filetage(p.taraudage)
+                    d |= {f["diametre"], f["percage"]}
+                except ValueError:
+                    pass
+            if p.lamage:
+                d.add(p.lamage.diametre)
+            if p.fraisure:
+                d.add(p.fraisure.diametre)
+            types.append({"diametres": d, "n": len(_positions(p)), "nom": f"Ø{p.diametre:g}" + (f" {p.taraudage}" if p.taraudage else "")})
+        for pc in sp.prismatique.poches:
+            if pc.forme == "circulaire":
+                types.append({"diametres": {pc.diametre}, "n": 1, "nom": f"poche Ø{pc.diametre:g}"})
+    return types
+
+
+def _couverture_trous(spec: dict, inventaire: dict, nombres: set, manque: dict):
+    types = _types_trous(spec)
+    est_revolution = spec.get("type_piece") == "revolution"
+    vus_par_type = defaultdict(int)
+    for p in inventaire["pages"]:
+        c = p["cercles"]
+        if not c["echelle"]:
+            if c["nb_cercles"] and not p["scanne"]:
+                manque.setdefault("notes", []).append(
+                    f"Page {p['page']} : {c['nb_cercles']} cercle(s) dessiné(s) mais échelle du dessin non déterminée (aucun Ø "
+                    "écrit reconnaissable) : le décompte des trous n'a PAS pu être vérifié automatiquement ; compter à la main.")
+            elif p["scanne"]:
+                manque.setdefault("notes", []).append(
+                    f"Page {p['page']} : plan scanné (image), aucun contrôle automatique des trous, angles ni cotes possible : "
+                    "tout vérifier visuellement.")
+            continue
+        for g in c["groupes"]:
+            reels = g["diametres_reels"]
+            if not reels or max(reels) >= 0.6 * min(p["largeur_mm"], p["hauteur_mm"]) / c["echelle"] and not est_revolution:
+                continue  # contour de la pièce / cartouche
+            def _score(t, reels=reels):
+                return (sum(1 for d in reels if _proche(d, t["diametres"], max(0.1, 0.02 * d))), -len(t["diametres"]))
+            correspond = sorted((t for t in types if _score(t)[0] > 0), key=_score, reverse=True)  # type le plus précis d'abord
+            if correspond:
+                vus_par_type[correspond[0]["nom"]] += 1
+            elif not any(_proche(d, nombres, max(0.11, 0.02 * d)) for d in reels):
+                manque["trous_non_decrits"].append({"diametres": reels, "cache": g["cache"], "position_page_mm": list(g["centre"]),
+                                                    "page": p["page"]})
+    for t in types:
+        n_plan = vus_par_type.get(t["nom"], 0)
+        if n_plan > t["n"]:
+            manque["trous_en_trop_sur_plan"].append({"type": t["nom"], "sur_plan": n_plan, "decrits": t["n"]})
 
 
 def resume_texte(manque: dict) -> str:
     """Rapport lisible (pour Claude ou pour l'utilisateur)."""
+    notes = manque.get("notes", [])
     if manque.get("complet"):
-        return "Contrôle de couverture : tout ce qui est lisible dans le plan figure dans la description."
+        return ("Contrôle de couverture : tout ce qui est lisible dans le plan figure dans la description."
+                + ("".join("\nATTENTION - " + n for n in notes)))
     L = ["CONTRÔLE DE COUVERTURE : éléments du plan client NON retrouvés dans la description de la pièce."]
     for a in manque["angles_ecrits"]:
         L.append(f"- Angle écrit sur le plan : {a['angle']}° (page {a['page']}) absent de la description.")
@@ -264,6 +424,12 @@ def resume_texte(manque: dict) -> str:
         else:
             L.append(f"- Segments obliques à {a['angle']}° (ou {a['ou_son_complement']}°), {a['segments']} trait(s), "
                      f"{a['longueur_mm']} mm cumulés, zone {a['zone_mm']} mm (page {a['page']}) : forme inclinée non décrite.")
+    for t in manque.get("trous_non_decrits", []):
+        L.append(f"- Cercle dessiné Ø{', Ø'.join(f'{d:g}' for d in t['diametres'])}{' (en pointillés : trou caché)' if t['cache'] else ''} "
+                 f"vers x,y = {t['position_page_mm']} mm (page {t['page']}) : aucun perçage de ce diamètre dans la description.")
+    for t in manque.get("trous_en_trop_sur_plan", []):
+        L.append(f"- Perçage {t['type']} : {t['sur_plan']} trou(s) dessiné(s) sur le plan, mais {t['decrits']} décrit(s). "
+                 "Compter à nouveau les trous de ce diamètre (un trou dessiné dans deux vues compte deux fois : à vérifier).")
     if manque["diametres"]:
         L.append("- Diamètres du plan absents de la description : " + ", ".join(f"Ø{d['diametre']:g}" for d in manque["diametres"]))
     if manque["rayons"]:
@@ -272,6 +438,7 @@ def resume_texte(manque: dict) -> str:
         L.append("- Filetages du plan absents : " + ", ".join(d["filetage"] for d in manque["filetages"]))
     if manque["ajustements"]:
         L.append("- Ajustements / tolérances ISO du plan absents : " + ", ".join(d["ajustement"] for d in manque["ajustements"]))
+    L += ["ATTENTION - " + n for n in notes]
     L.append("Pour chaque ligne : soit l'ajouter à la description (angle dans le champ « angle » de l'élément, sinon dans "
              "« angles »), soit expliquer pourquoi c'est sans objet dans points_a_verifier. Puis régénérer.")
     return "\n".join(L)

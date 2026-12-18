@@ -86,6 +86,17 @@ Claude ne se fie pas à ses yeux seuls. CNX lui fournit, calculé sur le PC :
   vues, le STEP et le fichier FreeCAD. Les autres formes inclinées (pan coupé, flancs de poche inclinés, perçage
   incliné) sont consignées dans les angles et les points à vérifier, mais pas encore dessinées.
 
+### Perçages et plans de plusieurs pages
+- **Recensement de tous les cercles dessinés** (donc de tous les perçages, même non cotés) sur **chaque page**, avec
+  l'échelle du dessin déduite des Ø écrits, regroupés par trou (un trou taraudé ou lamé = cercles concentriques).
+  Le contrôle de couverture compare ce décompte à la description : « 4 trous Ø6,6 dessinés, 2 décrits », « cercle Ø5
+  sur la page 2 : aucun perçage de ce diamètre décrit ». Si l'échelle ne peut pas être déduite, ou si le plan est un
+  scan, il le dit explicitement au lieu de laisser croire que tout est vérifié.
+- Les **tableaux** du PDF (tableaux de perçage, nomenclatures) sont extraits tels quels.
+- **Toutes les pages** : analyse et inventaire couvrent chaque page ; `balayage_plan(page=N)` est exigé pour chaque
+  page et le contrôle signale les pages jamais balayées. Un PDF de plusieurs pages = une seule pièce (vues, coupes,
+  détails) ; des références différentes sont signalées dans les points à vérifier.
+
 ### Avec Claude Code
 Déposer le PDF dans **CNX - 1 Déposer les plans clients** (Bureau), ouvrir **CNX - Claude Code**, puis :
 ```

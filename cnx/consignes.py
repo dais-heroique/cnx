@@ -50,8 +50,14 @@ PROCEDURE = """PROCÉDURE DE REPRISE D'UN PLAN CLIENT (outils du serveur MCP « 
 2. inventaire_plan : liste AUTOMATIQUE de tous les angles (écrits ET tracés dans le dessin), Ø, R, filetages,
    ajustements. Chaque ligne doit se retrouver dans la description. Zoomer sur chaque zone oblique listée pour
    comprendre la forme (rainure en V, pan coupé, poche inclinée, cône, fraisure…).
-3. balayage_plan : lire TOUTES les tuiles agrandies, l'une après l'autre, sans en sauter : petites cotes, petits
-   angles, notes en marge, détails, coupes. Ajouter zoomer_plan sur tout ce qui reste peu lisible.
+3. balayage_plan : pour CHAQUE page du PDF (page=1, page=2, … jusqu'à la dernière), lire TOUTES les tuiles agrandies,
+   l'une après l'autre, sans en sauter : petites cotes, petits angles, notes en marge, détails, coupes, tableaux.
+   Un plan sur plusieurs pages est UNE seule pièce (vues, coupes, détails, tableau de perçages se complètent) ;
+   si les pages portent des références de pièces différentes, traiter la pièce principale et lister les autres
+   dans points_a_verifier. Ajouter zoomer_plan sur tout ce qui reste peu lisible.
+   DÉCOMPTE DES PERÇAGES : pour chaque Ø, compter les trous vue par vue, les rapprocher des lignes
+   « PERÇAGES / CERCLES DESSINÉS » de l'inventaire et des éventuels tableaux de perçages, et n'en oublier aucun
+   (traversants, borgnes, taraudés, lamés, sur les côtés, dans les coupes et détails).
    Relever : matière, traitements, tolérance générale, états de surface, toutes les cotes, ajustements, filetages,
    chanfreins, rayons, TOUS LES ANGLES (même petits : 15°, 30°, 60°), tolérances géométriques, indice, n° de plan.
 4. obtenir_schema_spec (une fois) puis écrire la spécification JSON en respectant les conventions de repère.

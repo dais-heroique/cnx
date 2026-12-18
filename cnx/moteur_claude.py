@@ -80,7 +80,7 @@ def _message_erreur(resultat: str, stderr: str, code: int) -> str:
 
 
 def traiter_plan(pdf_path: Path, sortie: Path, consignes: str = "", rappel: Callable[[str], None] | None = None,
-                 max_tours: int = 80, delai_s: int = 1800, noms_masques: list[str] | None = None,
+                 max_tours: int = 200, delai_s: int = 2700, noms_masques: list[str] | None = None,
                  masquer: bool | None = None, autoriser_scan: bool = False) -> dict:
     """Fait traiter un plan client par Claude Code. `rappel(texte)` reçoit l'étape en cours.
 

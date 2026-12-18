@@ -63,6 +63,7 @@ def _chemin_pdf(chemin: str) -> Path:
 
 
 _dernier_plan: dict = {"chemin": None}
+_pages_balayees: dict = {}  # plan -> pages balayées en tuiles
 
 
 def _png(octets: bytes):
@@ -125,22 +126,31 @@ def analyser_plan_pdf(chemin: str, avec_images: bool = True, dpi: int = 110) -> 
     _dernier_plan["chemin"] = str(p)
     a = analyser_pdf(str(p), max_spans=1200)
     nom_affiche = "plan (version masquée : nom du client et coordonnées remplacés par des codes)" if mq.masquage_actif() else str(p)
-    lignes = [f"Fichier : {nom_affiche}", f"{a['nb_pages']} page(s). {a['remarque']}",
+    n = a["nb_pages"]
+    lignes = [f"Fichier : {nom_affiche}", f"{n} PAGE(S) : lire CHAQUE page (chaque page peut contenir d'autres vues, des coupes, "
+              f"des détails, des tableaux de perçages, des notes). {a['remarque']}",
               "DÉTECTIONS : " + json.dumps({k: v for k, v in a["detections"].items() if v}, ensure_ascii=False)]
+    budget = max(6000, 45000 // max(n, 1))
     for pg in a["pages"]:
-        lignes.append(f"\n--- PAGE {pg['page']} ({pg['format']}, {pg['largeur_mm']} x {pg['hauteur_mm']} mm) ---")
+        bloc = [f"\n--- PAGE {pg['page']}/{n} ({pg['format']}, {pg['largeur_mm']} x {pg['hauteur_mm']} mm) ---"]
         if pg["textes_zone_cartouche_probable"]:
-            lignes.append("Zone cartouche probable : " + " | ".join(t["texte"] for t in pg["textes_zone_cartouche_probable"]))
-        lignes.append("Textes (texte@x,y[,angle]) :")
-        lignes.append("; ".join(f"{t['texte']}@{t['x_mm']:g},{t['y_mm']:g}" + (f",{t['angle']}°" if t["angle"] else "")
-                                for t in pg["textes"]))
+            bloc.append("Zone cartouche probable : " + " | ".join(t["texte"] for t in pg["textes_zone_cartouche_probable"]))
+        bloc.append("Textes (texte@x,y[,angle]) :")
+        bloc.append("; ".join(f"{t['texte']}@{t['x_mm']:g},{t['y_mm']:g}" + (f",{t['angle']}°" if t["angle"] else "")
+                              for t in pg["textes"]))
+        texte_bloc = "\n".join(bloc)
+        if len(texte_bloc) > budget:
+            texte_bloc = texte_bloc[:budget] + f"\n[... textes de la page {pg['page']} tronqués : utiliser zoomer_plan / balayage_plan]"
+        lignes.append(texte_bloc)
     texte = "\n".join(lignes)
-    if len(texte) > 45000:
-        texte = texte[:45000] + "\n[... textes tronqués : utiliser zoomer_plan sur les zones restantes]"
     sortie = [texte]
     if avec_images:
-        for i in range(min(a["nb_pages"], 3)):
-            sortie.append(_png(rendre_page_png(str(p), i + 1, dpi=dpi)))
+        dpi_pages = dpi if n <= 3 else max(60, int(dpi * 0.7))
+        for i in range(min(n, 10)):
+            sortie.append(f"Page {i + 1}/{n} :")
+            sortie.append(_png(rendre_page_png(str(p), i + 1, dpi=dpi_pages)))
+        if n > 10:
+            sortie.append(f"(images des pages 11 à {n} non jointes : utiliser balayage_plan(page=N) pour chacune)")
     return sortie
 
 
@@ -154,7 +164,7 @@ def inventaire_plan(chemin: str) -> str:
     p = _pour_claude(_chemin_pdf(chemin))
     _dernier_plan["chemin"] = str(p)
     inv = inventaire_pdf(p)
-    L = [f"INVENTAIRE AUTOMATIQUE (calculé sur le plan, sans interprétation)"]
+    L = [f"INVENTAIRE AUTOMATIQUE (calculé sur le plan, sans interprétation) - {len(inv['pages'])} page(s) : TOUTES les pages sont inventoriées ci-dessous"]
     for pg in inv["pages"]:
         t, g = pg["texte"], pg["geometrie"]
         L.append(f"\n--- Page {pg['page']} ({pg['largeur_mm']} x {pg['hauteur_mm']} mm){' - SCANNÉE : géométrie non analysable' if pg['scanne'] else ''} ---")
@@ -164,6 +174,23 @@ def inventaire_plan(chemin: str) -> str:
         L.append(f"Filetages : {', '.join(t['filetages']) or 'aucun'}")
         L.append(f"Ajustements/tolérances ISO : {', '.join(t['ajustements']) or 'aucun'}")
         L.append(f"Chanfreins : {', '.join(t['chanfreins']) or 'aucun'}")
+        c = pg["cercles"]
+        L.append(f"PERÇAGES / CERCLES DESSINÉS : {c['nb_cercles']} cercle(s)" + (f", échelle du dessin estimée 1:{1 / c['echelle']:g}" if c["echelle"] and c["echelle"] < 1
+                 else (f", échelle estimée {c['echelle']:g}:1" if c["echelle"] else ", échelle non déterminée (Ø réels non estimés)")))
+        regroupes: dict = {}
+        for gc in c["groupes"]:
+            cle = (tuple(gc["diametres_reels"]) if gc["diametres_reels"] else tuple(gc["diametres_page"]), gc["cache"])
+            regroupes.setdefault(cle, []).append(gc["centre"])
+        for (diams, cache), centres in sorted(regroupes.items()):
+            unite = "Ø réels" if c["echelle"] else "Ø sur la page"
+            L.append(f"  {len(centres)} trou(x)/cercle(s) {'(cachés, pointillés) ' if cache else ''}{unite} {', '.join(f'{d:g}' for d in diams)} "
+                     f"en (x,y mm page) : {', '.join(f'({x:g};{y:g})' for x, y in centres[:12])}{' …' if len(centres) > 12 else ''}")
+        if not c["groupes"]:
+            L.append("  aucun cercle vectoriel (plan scanné, ou perçages absents de cette page)")
+        for k, tab in enumerate(pg.get("tableaux", []), 1):
+            L.append(f"TABLEAU {k} de la page {pg['page']} (à reprendre en entier, ligne par ligne) :")
+            for ligne in tab[:40]:
+                L.append("  | " + " | ".join(ligne))
         L.append("Segments obliques dessinés (angle par rapport à l'horizontale) :")
         if not g["groupes"]:
             L.append("  aucun (le dessin ne contient que des traits horizontaux/verticaux et des cercles)")
@@ -173,6 +200,9 @@ def inventaire_plan(chemin: str) -> str:
                      f"{gr['longueur_totale_mm']} mm, zone x0,y0,x1,y1 = {gr['zone_mm']}{etiquette}")
         for e in g["angles_entre_voisins"]:
             L.append(f"  ANGLE ENTRE DEUX FACES : {e['angle']:g}° (segments à {e['entre'][0]:g}° et {e['entre'][1]:g}°) zone {e['zone_mm']}")
+    L.append("\nDÉCOMPTE OBLIGATOIRE : chaque ligne « trou(x)/cercle(s) » ci-dessus doit correspondre à un perçage de la "
+             "description (même diamètre, même nombre ; un trou visible dans deux vues apparaît deux fois). Un cercle non "
+             "décrit est presque toujours un perçage oublié.")
     L.append("\nÀ faire : zoomer sur chaque zone listée ci-dessus (zoomer_plan, % de la page = mm / taille de la page) pour "
              "comprendre quelle forme elle représente (rainure en V, pan coupé, poche inclinée, cône…).")
     return "\n".join(L)
@@ -180,13 +210,15 @@ def inventaire_plan(chemin: str) -> str:
 
 @mcp.tool()
 def balayage_plan(chemin: str, page: int = 1, colonnes: int = 3, lignes: int = 3, dpi: int = 200) -> list:
-    """Balaye TOUT le plan en tuiles agrandies qui se recouvrent un peu (3 x 3 par défaut) : permet de ne rien rater,
+    """Balaye UNE PAGE en tuiles agrandies : à appeler pour CHAQUE page du PDF (page=1, page=2…) qui se recouvrent un peu (3 x 3 par défaut) : permet de ne rien rater,
     même les petits angles, petites cotes et notes en marge. Lire chaque tuile l'une après l'autre."""
     from .pdf_client import rendre_page_png
     p = _pour_claude(_chemin_pdf(chemin))
+    _dernier_plan["chemin"] = str(p)
+    _pages_balayees.setdefault(str(p), set()).add(page)
     colonnes, lignes = max(1, min(colonnes, 5)), max(1, min(lignes, 5))
     rec = 6.0  # recouvrement en % de la page
-    sortie = [f"Balayage en {colonnes} x {lignes} tuiles (recouvrement {rec:g} %). Ordre : de gauche à droite, de haut en bas."]
+    sortie = [f"Page {page} : balayage en {colonnes} x {lignes} tuiles (recouvrement {rec:g} %). Ordre : de gauche à droite, de haut en bas."]
     for j in range(lignes):
         for i in range(colonnes):
             x0, x1 = max(0, 100 * i / colonnes - rec), min(100, 100 * (i + 1) / colonnes + rec)
@@ -202,7 +234,17 @@ def _controle_couverture(spec: dict, plan: str | None = None) -> str:
     if not chemin:
         return "Contrôle de couverture impossible : aucun plan lu (appeler d'abord analyser_plan_pdf)."
     try:
-        return resume_texte(couverture(spec, inventaire_pdf(chemin)))
+        txt = resume_texte(couverture(spec, inventaire_pdf(chemin)))
+        try:
+            import pymupdf as _fz
+        except ImportError:
+            import fitz as _fz
+        n = _fz.open(chemin).page_count
+        non_vues = [i for i in range(1, n + 1) if i not in _pages_balayees.get(chemin, set())]
+        if non_vues and n > 0:
+            txt += (f"\nPAGES NON BALAYÉES EN TUILES : {', '.join(map(str, non_vues))} sur {n}. Appeler balayage_plan(page=N) "
+                    "pour chacune avant de conclure : elles peuvent contenir des perçages, coupes, tableaux ou notes.")
+        return txt
     except Exception as e:  # noqa: BLE001
         return f"Contrôle de couverture indisponible : {type(e).__name__} : {e}"
 

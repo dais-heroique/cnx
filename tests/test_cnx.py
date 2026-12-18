@@ -296,3 +296,56 @@ def test_rainure_en_v_plan_et_3d(tmp_path):
     assert any("Rainure en V 60°" in e.designation for e in d.elements)
     spec_d["prismatique"]["rainures_v"][0]["profondeur"] = 25  # plus profonde que la pièce : signalé
     assert any("épaisseur" in a for a in construire_dessin(valider_spec(spec_d)[0]).avertissements)
+
+
+def _plan_2_pages(chemin):
+    """2 pages : 3 perçages Ø6 page 1 ; 2 perçages Ø5 seulement page 2."""
+    from reportlab.pdfgen import canvas
+    mm = 72 / 25.4
+    c = canvas.Canvas(str(chemin))
+    c.setFont("Helvetica", 9)
+    c.drawString(20 * mm, 280 * mm, "PLAQUE 100 x 60 - SCALE 1:1 - 3x \xd86")
+    c.rect(20 * mm, 200 * mm, 100 * mm, 60 * mm)
+    for x in (30, 60, 90):
+        c.circle((20 + x) * mm, 230 * mm, 3 * mm)
+    c.showPage()
+    c.drawString(20 * mm, 280 * mm, "DETAIL B 2x \xd85")
+    for x in (40, 70):
+        c.circle(x * mm, 200 * mm, 2.5 * mm)
+    c.showPage()
+    c.save()
+    return Path(chemin)
+
+
+def test_inventaire_perçages_toutes_pages(tmp_path, monkeypatch):
+    import cnx.serveur_mcp as mcp
+    from cnx.inventaire import couverture, inventaire_pdf, resume_texte
+    pdf = _plan_2_pages(tmp_path / "p.pdf")
+    monkeypatch.setenv("CNX_MASQUAGE", "0")
+    sortie = mcp.inventaire_plan(str(pdf))  # l'outil lui-même (régression : variable écrasée)
+    assert "2 page(s)" in sortie and "PERÇAGES / CERCLES DESSINÉS" in sortie and "DÉCOMPTE OBLIGATOIRE" in sortie
+    inv = inventaire_pdf(pdf)
+    assert [len(p["cercles"]["groupes"]) for p in inv["pages"]] == [3, 2]
+    spec = {"type_piece": "prismatique", "matiere": {"designation": "C45"}, "prismatique": {
+        "contour": {"type": "rectangle", "longueur": 100, "largeur": 60}, "epaisseur": 10,
+        "percages": [{"x": 10, "y": 30, "diametre": 6, "repetition": {"type": "lineaire", "nombre": 3, "pas": 30, "angle": 0}}]}}
+    m = couverture(spec, inv)
+    assert not m["complet"] and any(5.0 in t["diametres"] for t in m["trous_non_decrits"])
+    spec["prismatique"]["percages"].append({"x": 20, "y": 10, "diametre": 5, "repetition": {"type": "lineaire", "nombre": 2, "pas": 30, "angle": 0}})
+    assert couverture(spec, inv)["complet"], resume_texte(couverture(spec, inv))
+    spec["prismatique"]["percages"][0]["repetition"]["nombre"] = 2  # un Ø6 oublié
+    assert couverture(spec, inv)["trous_en_trop_sur_plan"]
+
+
+def test_echelle_inconnue_est_signalee(tmp_path):
+    """Sans Ø écrit, le décompte des trous ne peut pas être vérifié : il doit le dire, pas passer en silence."""
+    from reportlab.pdfgen import canvas
+    from cnx.inventaire import couverture, inventaire_pdf, resume_texte
+    c = canvas.Canvas(str(tmp_path / "s.pdf"))
+    c.drawString(50, 780, "PLAQUE EN ACIER - VUE DE DESSUS - SANS DIAMETRE ECRIT")
+    for x in (100, 200, 300):
+        c.circle(x, 600, 9)
+    c.showPage()
+    c.save()
+    m = couverture({"type_piece": "prismatique"}, inventaire_pdf(tmp_path / "s.pdf"))
+    assert "n'a PAS pu être vérifié" in resume_texte(m)
